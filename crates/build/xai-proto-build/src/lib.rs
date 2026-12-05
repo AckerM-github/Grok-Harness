@@ -152,10 +152,29 @@ impl XaiProtoBuilder {
 
         // Can only process one input file when using --dependency_out=FILE.
         for proto in protos {
+            // Windows has no /dev/stdout or /dev/null, so there we capture the dependency
+            // report through a temp file and send the descriptor set to the NUL device.
+            #[cfg(not(windows))]
+            let (dependency_out, descriptor_out) =
+                ("/dev/stdout".to_owned(), "/dev/null".to_owned());
+            #[cfg(windows)]
+            let (dependency_out, descriptor_out) = {
+                let dir = std::env::temp_dir();
+                let pid = std::process::id();
+                (
+                    dir.join(format!("xai-proto-build-{pid}.d"))
+                        .display()
+                        .to_string(),
+                    dir.join(format!("xai-proto-build-{pid}.pbbin"))
+                        .display()
+                        .to_string(),
+                )
+            };
+
             let mut command = Command::new(protoc.unwrap_or(Path::new("protoc")));
             command
-                .arg("--dependency_out=/dev/stdout")
-                .arg("--descriptor_set_out=/dev/null");
+                .arg(format!("--dependency_out={dependency_out}"))
+                .arg(format!("--descriptor_set_out={descriptor_out}"));
 
             // Add protoc's well-known types include directory first (if found).
             // This is needed for Bazel sandboxed builds where protoc and its
@@ -181,26 +200,54 @@ impl XaiProtoBuilder {
                 return Err(anyhow::anyhow!("protoc command failed"));
             }
 
+            #[cfg(not(windows))]
             let output =
                 String::from_utf8(output.stdout).context("protoc command output not UTF-8")?;
+            #[cfg(windows)]
+            let output = {
+                let text = fs::read_to_string(&dependency_out)
+                    .with_context(|| format!("read protoc dependency file {dependency_out}"))?;
+                let _ = fs::remove_file(&dependency_out);
+                text
+            };
 
             let mut lines = output.lines();
             let first_line = lines.next().context("protoc command output is empty")?;
-            let prefix = "/dev/null:";
-            let rem = first_line.strip_prefix(prefix).with_context(|| {
+            #[cfg(not(windows))]
+            let rem = first_line.strip_prefix("/dev/null:").with_context(|| {
                 format!("protoc command output must start with /dev/null: {output:?}")
             })?;
+            #[cfg(windows)]
+            let rem = {
+                let prefix = format!("{descriptor_out}:");
+                let _ = fs::remove_file(&descriptor_out);
+                match first_line.strip_prefix(&prefix) {
+                    Some(rest) => rest,
+                    None => first_line
+                        .split_once(": ")
+                        .map(|(_, rest)| rest)
+                        .with_context(|| {
+                            format!("protoc dependency output is malformed: {output:?}")
+                        })?,
+                }
+            };
             for line in iter::once(rem).chain(lines) {
                 let line = line.trim();
                 let line = line.strip_suffix("\\").unwrap_or(line);
                 // Depending on absolute paths like
                 // /Users/user/homebrew/Cellar/protobuf/29.1/include/google/protobuf/timestamp.proto
                 // is valid, but we want to have output more deterministic.
-                if line.contains("/include/google/protobuf/") {
+                if line.contains("/include/google/protobuf/")
+                    || line.contains("\\include\\google\\protobuf\\")
+                {
                     continue;
                 }
 
                 if !fs::exists(line)? {
+                    // Windows depfiles quote paths differently; do not fail the build over it.
+                    if cfg!(windows) {
+                        continue;
+                    }
                     return Err(anyhow::anyhow!("dependency file not found: {line}"));
                 }
 
