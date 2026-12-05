@@ -1,3 +1,23 @@
+# grok desktop
+
+与 `xai-grok-pager`（TUI）同级的桌面外壳：Tauri 2 + React 19 + WebView2。它不是终端的包装，
+而是一个 ACP 客户端 —— 连的是 CLI 同一个 `grok agent leader`，所以会话、权限、模型都复用
+CLI 已有的那套，桌面端只负责界面。
+
+## 快速开始
+
+```sh
+pnpm --dir crates/codegen/xai-grok-desktop/ui install
+pnpm --dir crates/codegen/xai-grok-desktop/ui build   # dist/ 不进版本库，必须先构建
+cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
+```
+
+产物是 `target/debug/grok-desktop.exe`。运行时需要一个 grok 可执行文件来拉起 leader，查找顺序：
+`GROK_DESKTOP_GROK_BIN` → 自身名为 grok → 同级目录（`grok.exe` / `grok` /
+`xai-grok-pager.exe`）→ `$GROK_HOME/bin/grok` → `PATH`。
+
+只跑库的测试不需要 webview 依赖：`cargo test -p xai-grok-desktop`。
+
 ## Windows 本机构建踩过的六个坑
 
 1. **GitHub 依赖解析**：根 `Cargo.toml:4` 的 `[patch.crates-io]` 把 `async-openai` 指到

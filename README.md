@@ -119,6 +119,22 @@ cargo clippy -p <crate>       # lint config: clippy.toml at the repo root
 cargo fmt --all               # rustfmt.toml at the repo root
 ```
 
+## Desktop app
+
+This fork adds a Tauri desktop shell beside the CLI — not a wrapper around the
+TUI, but an ACP client of the same `grok agent leader`, so sessions,
+permission prompts and model choices are the ones the CLI already uses.
+
+```sh
+pnpm --dir crates/codegen/xai-grok-desktop/ui install
+pnpm --dir crates/codegen/xai-grok-desktop/ui build   # dist/ is not committed
+cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
+```
+
+Runtime requirements (a `grok` binary to host the leader, Windows resource
+notes) and the protocol write-ups live in
+[`crates/codegen/xai-grok-desktop/README.md`](crates/codegen/xai-grok-desktop/README.md).
+
 ## Contributing
 
 > [!NOTE]
