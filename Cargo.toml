@@ -30,6 +30,7 @@ members = [
     "crates/codegen/xai-grok-config",
     "crates/codegen/xai-grok-config-types",
     "crates/codegen/xai-grok-dashboard-store",
+    "crates/codegen/xai-grok-desktop",
     "crates/codegen/xai-grok-diag-server",
     "crates/codegen/xai-grok-egress-proxy",
     "crates/codegen/xai-grok-env",

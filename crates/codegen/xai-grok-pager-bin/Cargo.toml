@@ -15,11 +15,21 @@ default-run = "xai-grok-pager"
 name = "xai-grok-pager"
 path = "src/main.rs"
 
+# Desktop frontend. Gated so a TUI-only build never resolves a GUI toolkit:
+# `cargo build -p xai-grok-pager-bin` produces exactly one artifact, and
+# `--features desktop` adds this one to the same package/version.
+[[bin]]
+name = "grok-desktop"
+path = "src/desktop.rs"
+required-features = ["desktop"]
+
 [dependencies]
 # The pager library (all application logic + the public API main.rs drives).
 xai-grok-pager = { path = "../xai-grok-pager", default-features = false }
 # Optional scrollback-native render mode, wired in via the fn-pointer seam.
 xai-grok-pager-minimal = { path = "../xai-grok-pager-minimal", default-features = false }
+# Desktop frontend: ACP client + (behind its `webview` feature) the Tauri shell.
+xai-grok-desktop = { path = "../xai-grok-desktop", optional = true }
 
 # Agent runtime + leader/stdio/headless entry points.
 xai-grok-cloud-config = { workspace = true }
@@ -118,6 +128,10 @@ jemalloc = ["dep:tikv-jemallocator", "dep:tikv-jemalloc-sys", "dep:tikv-jemalloc
 # xai-grok-workspace no longer enables sandbox-enforce by default, so enable it here.
 sandbox-enforce = ["xai-grok-pager/sandbox-enforce", "xai-grok-workspace/sandbox-enforce"]
 local-workspace = ["xai-grok-pager/local-workspace"]
+# Desktop artifact: `cargo build -p xai-grok-pager-bin --features desktop` adds
+# bin `grok-desktop`. Off by default — this is the only switch that pulls the
+# GUI toolkit into a build.
+desktop = ["dep:xai-grok-desktop", "xai-grok-desktop/webview"]
 # Test-only, prod-inert seam: lets the e2e harness install a TEST-signed managed-policy key the
 # spawned pager trusts. Double locked out of production: absent from `default`, `default-bazel`, and
 # `release-dist`, and the install hook is additionally gated on `debug_assertions` (off in shipped

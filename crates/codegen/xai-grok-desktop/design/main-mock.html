@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>grok desktop — design mock</title>
+<style>
+  :root{
+    --bg:#0f1118; --rail:#141621; --rail-2:#11131b; --panel:#191c2b; --panel-2:#1e2233;
+    --line:rgba(255,255,255,.065); --line-2:rgba(255,255,255,.10);
+    --text:#e7eaf3; --text-2:#a9b0c4; --muted:#6d748c;
+    --accent:#8d81dd; --accent-hi:#a99df0; --accent-dim:rgba(141,129,221,.13);
+    --cyan:#00cfc9; --lime:#a8b34d; --rose:#e0677a;
+    --sans:"Inter","Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",system-ui,-apple-system,sans-serif;
+    --mono:"JetBrains Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13.5px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow:hidden}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:8px;border:3px solid transparent;background-clip:content-box}
+  .app{height:100vh;display:flex;flex-direction:column}
+
+  .titlebar{position:relative;height:44px;flex:0 0 44px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#0b0d13;border-bottom:1px solid var(--line)}
+  .titlebar:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(141,129,221,.5) 25%,rgba(0,207,201,.32) 62%,transparent)}
+  .mark{width:20px;height:20px;border-radius:6px;flex:0 0 20px;background:conic-gradient(from 210deg,#8d81dd,#5b63f2 40%,#00cfc9 70%,#8d81dd);box-shadow:0 0 0 1px rgba(141,129,221,.5),0 0 18px -4px rgba(141,129,221,.7)}
+  .titlebar .name{font-size:12.5px;font-weight:600}
+  .titlebar .beta{font-size:10px;color:var(--accent-hi);border:1px solid rgba(141,129,221,.35);padding:1px 6px;border-radius:99px;letter-spacing:.08em;text-transform:uppercase}
+  .titlebar .path{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-left:6px}
+  .winbtns{margin-left:auto;display:flex;gap:2px}
+  .winbtn{width:38px;height:30px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+  .winbtn:hover{background:rgba(255,255,255,.06);color:var(--text)}
+  .winbtn.close:hover{background:#c0392b;color:#fff}
+
+  .cols{flex:1;display:flex;min-height:0}
+
+  .rail{width:264px;flex:0 0 264px;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--rail),var(--rail-2));border-right:1px solid var(--line);padding:12px 10px 10px}
+  .brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px}
+  .avatar{width:34px;height:34px;border-radius:10px;flex:0 0 34px;background:radial-gradient(120% 120% at 30% 20%,#3a3f63,#1a1d2e 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 6px 16px -8px #000;display:grid;place-items:center}
+  .brand h1{font-size:13px;font-weight:600;letter-spacing:-.01em}
+  .brand p{font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+
+  .newbtn{display:flex;align-items:center;justify-content:center;gap:7px;height:34px;border-radius:9px;background:linear-gradient(180deg,#9a8ee8,#7e71d3);color:#14121f;font-weight:650;font-size:12.5px;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 10px 22px -14px rgba(141,129,221,.9);margin:0 2px 12px}
+  .search{display:flex;align-items:center;gap:8px;height:30px;padding:0 9px;margin:0 2px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;background:rgba(0,0,0,.16)}
+  .search kbd{margin-left:auto;font-family:var(--sans);font-size:10.5px;color:#5d647c;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+
+  .seclabel{font-size:10px;font-weight:650;letter-spacing:.16em;text-transform:uppercase;color:#5f6579;padding:0 10px;margin:6px 0}
+  .sessions{overflow:auto;flex:1;margin:0 -2px}
+  .sess{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;color:var(--text-2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sess:hover{background:rgba(255,255,255,.035);color:var(--text)}
+  .sess.active{background:var(--accent-dim);color:#f0eeff}
+  .sess.active:before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--accent)}
+  .sess .dot{width:6px;height:6px;border-radius:99px;flex:0 0 6px;background:#4a5068}
+  .sess.active .dot{background:var(--lime);box-shadow:0 0 8px rgba(168,179,77,.9)}
+  .sess .t{margin-left:auto;font-size:10.5px;color:#565c72;font-variant-numeric:tabular-nums}
+
+  .railfoot{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:flex;flex-direction:column;gap:2px}
+  .chip{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:8px;color:var(--text-2);font-size:11.5px}
+  .chip:hover{background:rgba(255,255,255,.04)}
+  .chip .k{color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+  .chip .v{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--text-2);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;background:radial-gradient(1100px 460px at 46% -12%,rgba(141,129,221,.09),transparent 62%),radial-gradient(700px 320px at 88% 0%,rgba(0,207,201,.035),transparent 60%),var(--panel)}
+  .convhead{height:54px;flex:0 0 54px;display:flex;align-items:center;gap:12px;padding:0 calc((100% - 780px)/2 + 26px);border-bottom:1px solid var(--line)}
+  .convhead h2{font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+  .convhead .sub{font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  .convhead .sub b{color:var(--text-2);font-weight:500}
+  .ghostbtn{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--text-2);font-size:11.5px;display:inline-flex;align-items:center;gap:6px}
+  .ghostbtn:hover{border-color:var(--line-2);color:var(--text)}
+  .status{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:99px;background:rgba(168,179,77,.10);border:1px solid rgba(168,179,77,.28);color:#c9d18a;font-size:11px;font-weight:550;letter-spacing:.04em}
+  .status .pulse{width:6px;height:6px;border-radius:99px;background:var(--lime);box-shadow:0 0 0 3px rgba(168,179,77,.15)}
+  .status.wait{background:rgba(214,158,74,.10);border-color:rgba(214,158,74,.34);color:#e4bd84}
+  .status.wait .pulse{background:#d69e4a;box-shadow:0 0 0 3px rgba(214,158,74,.16);animation:softpulse 1.8s ease-in-out infinite}
+  @keyframes softpulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+  .thread{flex:1;overflow:auto;padding:18px 0 6px}
+  .thread-inner{max-width:780px;margin:0 auto;padding:0 26px;display:flex;flex-direction:column;gap:18px}
+
+  .user{display:flex;gap:11px}
+  .uavatar{width:26px;height:26px;flex:0 0 26px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(160deg,#2c3350,#20243a);border:1px solid var(--line-2);font-size:11px;font-weight:650;color:#c9cfe6}
+  .user{align-items:flex-start}
+  .utext{flex:1;font-size:13.5px;color:#e9ebf4;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:9px 12px 10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+  .utext .meta{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;font-weight:600}
+
+  .assistant{display:flex;gap:11px}
+  .aavatar{width:26px;height:26px;flex:0 0 26px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(160deg,#3b2f66,#241f3d);border:1px solid rgba(141,129,221,.35);box-shadow:0 0 16px -8px rgba(141,129,221,.9)}
+  .abody{min-width:0;flex:1;display:flex;flex-direction:column;gap:9px}
+  .thought{display:flex;align-items:center;gap:7px;color:#7b8299;font-size:12px}
+  .thought em{font-style:normal;color:#8f96ad}
+  .p{font-size:13.5px;color:#d9ddea}
+  code.i{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.055);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#cfd4e6}
+
+  .tool{border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#1c1f2e,#191c29);overflow:hidden}
+  .tool-h{display:flex;align-items:center;gap:9px;height:34px;padding:0 11px;font-size:12px;color:var(--text-2)}
+  .tool-h .verb{font-weight:600;color:#dfe3f0;letter-spacing:.02em}
+  .tool-h .file{font-family:var(--mono);font-size:11.5px;color:#9aa1b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tool-h .right{margin-left:auto;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;color:#6d748c}
+  .tool-body{border-top:1px solid var(--line);padding:10px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.75;color:#b9bfd2}
+  .diffrow{display:flex;gap:10px;white-space:pre}
+  .diffrow .ln{color:#4f5568;width:26px;text-align:right;flex:0 0 26px;user-select:none}
+  .diffrow.add{background:rgba(122,180,110,.09)}
+  .diffrow.add .code{color:#a9d69a}
+  .diffrow.del{background:rgba(224,103,122,.08)}
+  .diffrow.del .code{color:#e3a0aa}
+  .ok{color:#9ed07f}
+  .dimline{color:#6d748c}
+
+  .perm{border:1px solid rgba(141,129,221,.42);border-radius:12px;overflow:hidden;background:linear-gradient(180deg,rgba(141,129,221,.11),rgba(141,129,221,.035));box-shadow:0 18px 40px -30px rgba(141,129,221,.9)}
+  .perm-h{display:flex;align-items:center;gap:8px;padding:11px 13px 0;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#b3a8f2}
+  .perm-body{padding:8px 13px 13px}
+  .perm-body .title{font-size:13px;font-weight:600;color:#f0eeff;margin-bottom:3px}
+  .perm-body .desc{font-size:12px;color:#a9a3c8}
+  .cmd{margin-top:10px;background:#0e1017;border:1px solid rgba(0,0,0,.5);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:11.5px;color:#c9cfe6;display:flex;gap:8px;align-items:center}
+  .cmd .p{color:var(--cyan)}
+  .perm-actions{display:flex;gap:8px;margin-top:12px;justify-content:flex-end}
+  .btn{height:30px;padding:0 13px;border-radius:8px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;border:0}
+  .btn.primary{background:linear-gradient(180deg,#a194ec,#8478d8);color:#151226;box-shadow:0 1px 0 rgba(255,255,255,.35) inset}
+  .btn.ghost{border:1px solid var(--line-2);color:var(--text-2);background:rgba(255,255,255,.02)}
+  .btn.danger{color:#e59aa5;border:1px solid rgba(224,103,122,.25);background:rgba(224,103,122,.06)}
+
+  .stream{display:flex;align-items:center;gap:8px;color:#8f96ad;font-size:12.5px}
+  .cursor{width:7px;height:14px;background:var(--accent-hi);border-radius:2px;animation:blink 1.1s steps(1) infinite;flex:0 0 7px}
+  .waitdot{width:7px;height:7px;flex:0 0 7px;border-radius:99px;background:#d69e4a;animation:softpulse 1.8s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.15}}
+
+  .composer{flex:0 0 auto;padding:8px 26px 14px;background:linear-gradient(180deg,transparent,var(--panel) 30%)}
+  .composer-in{max-width:780px;margin:0 auto}
+  .box{border:1px solid var(--line-2);border-radius:14px;background:linear-gradient(180deg,#1e2233,#1b1e2c);box-shadow:0 24px 50px -40px #000,inset 0 1px 0 rgba(255,255,255,.05);padding:11px 12px 9px}
+  .box:focus-within{border-color:rgba(141,129,221,.55);box-shadow:0 0 0 3px rgba(141,129,221,.12)}
+  .box .ph{font-size:13px;color:#767d95;padding:2px 2px 10px}
+  .box .row{display:flex;align-items:center;gap:6px}
+  .pill{height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--line);display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#9ba2b8;background:rgba(255,255,255,.02)}
+  .pill b{color:#c8cee0;font-weight:550}
+  .send{margin-left:auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(180deg,#a194ec,#8478d8);color:#151226;box-shadow:0 6px 16px -8px rgba(141,129,221,.9)}
+  .hint{text-align:center;font-size:10.5px;color:#565c72;margin-top:7px}
+
+  .inspector{width:320px;flex:0 0 320px;border-left:1px solid var(--line);background:#151722;display:flex;flex-direction:column;overflow:auto}
+  .insp-sec{padding:14px 15px;border-bottom:1px solid var(--line)}
+  .insp-sec:last-child{border-bottom:0}
+  .insp-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .insp-h .t{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#666d84}
+  .insp-h .n{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:#565c72}
+  .todo{display:flex;gap:9px;padding:5px 0;font-size:12.5px;color:#a6adc2;align-items:flex-start}
+  .todo .bx{width:14px;height:14px;flex:0 0 14px;border-radius:4px;border:1px solid #3a4059;margin-top:2px;display:grid;place-items:center}
+  .todo.done{color:#6d748c}
+  .todo.done .bx{background:rgba(122,180,110,.16);border-color:rgba(122,180,110,.5);color:#9ed07f}
+  .todo.done .tx{text-decoration:line-through;text-decoration-color:#4a5068}
+  .todo.now .bx{border-color:var(--accent);box-shadow:0 0 0 3px rgba(141,129,221,.14)}
+  .todo.now .tx{color:#e6e2ff}
+  .spin{width:10px;height:10px;border-radius:99px;border:1.5px solid rgba(141,129,221,.25);border-top-color:var(--accent-hi);animation:sp .9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .file{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;color:#aab0c4}
+  .file .fp{font-family:var(--mono);font-size:11px;color:#b7bdd0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file .stat{margin-left:auto;display:flex;gap:7px;font-family:var(--mono);font-size:10.5px}
+  .file .add{color:#8fc47c}
+  .file .del{color:#d98a97}
+  .bar{height:4px;border-radius:99px;background:#232839;margin:0 0 10px;display:flex;gap:2px;overflow:hidden}
+  .bar i{border-radius:99px}
+  .bar i{display:block;height:100%}
+
+  .ctx{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+  .ctx .v{font-family:var(--mono);font-size:15px;color:#e0e4f0}
+  .ctx .u{font-size:10.5px;color:var(--muted)}
+  .track{height:5px;border-radius:99px;background:#232839;overflow:hidden}
+  .track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6c5ce0,#8d81dd)}
+
+  .term{background:#0d0f16;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font-family:var(--mono);font-size:11px;line-height:1.8;color:#9aa1b8}
+  .term .c{color:var(--cyan)}
+  .term .g{color:#8fc47c}
+
+  .overlay{position:fixed;inset:0;display:none;background:rgba(7,8,13,.42);backdrop-filter:blur(5px) saturate(.95);z-index:50}
+  body.palette-open .overlay{display:block}
+  .palette{position:absolute;left:50%;top:15%;transform:translateX(-50%);width:600px;max-width:92vw;border-radius:14px;border:1px solid rgba(255,255,255,.10);background:linear-gradient(180deg,#1d2131,#181b28);box-shadow:0 44px 100px -34px #000,inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}
+  .pal-search{display:flex;align-items:center;gap:9px;height:46px;padding:0 14px;border-bottom:1px solid var(--line);color:var(--muted)}
+  .pal-search .q{font-size:13.5px;color:#e7eaf3}
+  .caret{width:1.5px;height:15px;background:var(--accent-hi);display:inline-block;margin-left:1px;vertical-align:-3px;animation:blink 1.1s steps(1) infinite}
+  .pal-search .esc{margin-left:auto;font-size:10px;color:#6d748c;border:1px solid var(--line);border-radius:5px;padding:1px 5px;letter-spacing:.06em}
+  .pal-group{padding:5px 6px 2px}
+  .pal-label{font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:#5f6579;padding:9px 10px 4px}
+  .pal-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:12.5px;color:#c3c9db}
+  .pal-item .ic{width:16px;display:grid;place-items:center;color:#8f96ad}
+  .pal-item .sc{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:#5f6579}
+  .pal-item .sub{color:#6d748c;font-size:11.5px}
+  .pal-item:hover{background:rgba(255,255,255,.04);color:#e9ecf6}
+  .pal-item.on,.pal-item.on:hover{background:rgba(141,129,221,.17);color:#f4f2ff;box-shadow:inset 0 0 0 1px rgba(141,129,221,.30)}
+  .pal-item.on .ic{color:#c9bdff}
+  .pal-foot{display:flex;gap:16px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);font-size:10.5px;color:#5f6579}
+  .pal-foot kbd{font-family:var(--sans);font-size:9.5px;color:#9aa1b8;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:5px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="mark"></div>
+    <span class="name">grok</span>
+    <span class="beta">desktop</span>
+    <span class="path">— Refactor ACP transport layer</span>
+    <div class="winbtns">
+      <div class="winbtn"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5h6" stroke="currentColor" stroke-width="1.2"/></svg></div>
+      <div class="winbtn"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="2" y="2" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></div>
+      <div class="winbtn close"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" stroke-width="1.2"/></svg></div>
+    </div>
+  </header>
+
+  <div class="cols">
+
+    <aside class="rail">
+      <div class="brand">
+        <div class="avatar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+            <defs><linearGradient id="mk" x1="4" y1="4" x2="20" y2="20"><stop stop-color="#e4dcff"/><stop offset="1" stop-color="#7fe9e3"/></linearGradient></defs>
+            <path d="M12 2.2l2.5 7.3 7.3 2.5-7.3 2.5L12 21.8l-2.5-7.3L2.2 12l7.3-2.5L12 2.2z" fill="url(#mk)"/>
+          </svg>
+        </div>
+        <div>
+          <h1>grok build</h1>
+          <p>desktop · 0.1.0</p>
+        </div>
+      </div>
+
+      <div class="newbtn">
+        <svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        New session
+      </div>
+
+      <div class="search">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.2"/><path d="M10.4 10.4L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        Search sessions
+        <kbd>Ctrl K</kbd>
+      </div>
+
+      <div class="seclabel">Today</div>
+      <div class="sessions">
+        <div class="sess active"><span class="dot"></span>Refactor ACP transport layer<span class="t">2m</span></div>
+        <div class="sess"><span class="dot"></span>Fix Windows PTY resize<span class="t">1h</span></div>
+        <div class="sess"><span class="dot"></span>Session list virtualization<span class="t">3h</span></div>
+        <div class="seclabel" style="margin-top:14px">Yesterday</div>
+        <div class="sess"><span class="dot"></span>Bump tauri to 2.13<span class="t">Tue</span></div>
+        <div class="sess"><span class="dot"></span>Investigate leader mode handoff<span class="t">Tue</span></div>
+        <div class="seclabel" style="margin-top:14px">Older</div>
+        <div class="sess"><span class="dot"></span>Add /compact slash command<span class="t">Mon</span></div>
+        <div class="sess"><span class="dot"></span>MCP handshake timeout<span class="t">Sun</span></div>
+        <div class="sess"><span class="dot"></span>Auto-compact threshold tuning<span class="t">Nov 28</span></div>
+        <div class="sess" style="color:#767d95;padding-left:26px">Show all 24 sessions</div>
+      </div>
+
+      <div class="railfoot">
+        <div class="chip">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M2 4.5A1.5 1.5 0 013.5 3h3l1.5 2h4.5A1.5 1.5 0 0114 6.5v5A1.5 1.5 0 0112.5 13h-9A1.5 1.5 0 012 11.5v-7z" stroke="currentColor" stroke-width="1.1"/></svg>
+          <span class="k">workspace</span>
+          <span class="v">grok-build</span>
+        </div>
+        <div class="chip">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.1"/><path d="M8 5v3l2 1.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+          <span class="k">model</span>
+          <span class="v" style="color:#c9bdff">grok-4.6 · high</span>
+        </div>
+        <div class="chip">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2.5l4.5 2.6v5.8L8 13.5 3.5 10.9V5.1L8 2.5z" stroke="currentColor" stroke-width="1.1"/></svg>
+          <span class="k">context</span>
+          <span class="v">12.4k / 32k</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="convhead">
+        <h2>Refactor ACP transport layer</h2>
+        <div class="sub"><b>main</b> · 3 files · <span style="color:#8fc47c">+66</span> <span style="color:#d98a97">−16</span></div>
+        <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+          <span class="status wait"><span class="pulse"></span>Waiting for approval · 00:42</span>
+          <button class="ghostbtn">
+            <svg width="11" height="11" viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2" fill="currentColor"/></svg>
+            Stop
+          </button>
+        </div>
+      </div>
+
+      <div class="thread">
+        <div class="thread-inner">
+
+          <div class="user">
+            <div class="uavatar">L</div>
+            <div class="utext">
+              <div class="meta">You · 14:32</div>
+              把 stdio 的分帧抽成独立 transport，别再用 BufReader 逐行拼 buffer，Windows 上会有半包。顺便补一个半包场景的测试。
+            </div>
+          </div>
+
+          <div class="assistant">
+            <div class="aavatar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 4l6.5 3.8v8.4L12 20l-6.5-3.8V7.8L12 4z" stroke="#c9bdff" stroke-width="1.4"/><circle cx="12" cy="12" r="2.2" fill="#a99df0"/></svg>
+            </div>
+            <div class="abody">
+              <div class="thought">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 2v3M8 11v3M2 8h3M11 8h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+                Thought for <em>8s</em> · read 3 files
+              </div>
+
+              <div class="p">现在的读取在 <code class="i">stdin_reader.rs</code> 里直接把 <code class="i">BufReader::read_line</code> 的结果当完整 JSON 用，遇到 Windows 管道半包就会解析失败。我把它拆成一层 <code class="i">transport::line_frame</code>，负责字节流到完整帧，再做一层协议分发。</div>
+
+              <div class="tool">
+                <div class="tool-h">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M11.5 2.5l2 2-7.5 7.5-3 1 1-3 7.5-7.5z" stroke="#8f96ad" stroke-width="1.1" stroke-linejoin="round"/></svg>
+                  <span class="verb">Edit</span>
+                  <span class="file">stdin_reader.rs</span>
+                  <span class="right"><span style="color:#8fc47c">+18</span> <span style="color:#d98a97">−7</span></span>
+                </div>
+                <div class="tool-body">
+                  <div class="diffrow del"><span class="ln">41</span><span class="code">-    let mut line = String::new();</span></div>
+                  <div class="diffrow del"><span class="ln">42</span><span class="code">-    reader.read_line(&amp;mut line)?;</span></div>
+                  <div class="diffrow add"><span class="ln">41</span><span class="code">+    let frame = transport::line_frame(&amp;mut reader)?;</span></div>
+                  <div class="diffrow add"><span class="ln">42</span><span class="code">+    let msg: AcpRequest = serde_json::from_slice(&amp;frame)?;</span></div>
+                </div>
+              </div>
+
+              <div class="tool">
+                <div class="tool-h">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 4l2.5 2.5L3 9M8 10h5" stroke="#8f96ad" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span class="verb">Bash</span>
+                  <span class="file">cargo check -p xai-acp-lib</span>
+                  <span class="right">2.4s</span>
+                </div>
+                <div class="tool-body">
+                  <div class="dimline">    Checking xai-acp-lib v0.1.0 (crates/codegen/xai-acp-lib)</div>
+                  <div class="ok">    Finished dev profile [unoptimized + debuginfo] target(s) in 2.4s</div>
+                </div>
+              </div>
+
+              <div class="perm">
+                <div class="perm-h">
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M8 2l5 2v4c0 3-2.2 5.2-5 6-2.8-.8-5-3-5-6V4l5-2z" stroke="currentColor" stroke-width="1.2"/><path d="M8 6v3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                  Permission required · terminal
+                </div>
+                <div class="perm-body">
+                  <div class="title">Run tests in a new terminal?</div>
+                  <div class="desc">将创建 PTY 运行，最长 30 秒，输出实时回传到会话。</div>
+                  <div class="cmd"><span class="p">$</span>cargo test -p xai-acp-lib -- transport</div>
+                  <div class="perm-actions">
+                    <button class="btn danger">Deny</button>
+                    <button class="btn ghost">Always allow</button>
+                    <button class="btn primary">Allow once</button>
+                  </div>
+                </div>
+              </div>
+
+                        </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-in">
+          <div class="box">
+            <div class="ph">继续输入，或用 @ 引用文件…</div>
+            <div class="row">
+              <span class="pill"><b>grok-4.6</b></span>
+              <span class="pill">effort <b>high</b></span>
+              <span class="pill">@ files</span>
+              <span class="pill">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M8 2v8M5 7l3 3 3-3M3 13h10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                plan
+              </span>
+              <div class="send">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="hint">Enter 发送 · Shift+Enter 换行 · Ctrl+K 命令面板 · Shift+Ctrl+P 权限模式</div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="inspector">
+      <div class="insp-sec">
+        <div class="insp-h">
+          <span class="t">Plan</span>
+          <span class="n">2 / 4</span>
+        </div>
+        <div class="todo done"><span class="bx"><svg width="8" height="8" viewBox="0 0 10 10"><path d="M1.5 5l2.2 2.2L8.5 2.5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span><span class="tx">读 stdin_reader.rs 现有实现</span></div>
+        <div class="todo done"><span class="bx"><svg width="8" height="8" viewBox="0 0 10 10"><path d="M1.5 5l2.2 2.2L8.5 2.5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span><span class="tx">抽出 transport::line_frame()</span></div>
+        <div class="todo now"><span class="bx"><span class="spin"></span></span><span class="tx">改 AcpChannel::read 走新 transport</span></div>
+        <div class="todo"><span class="bx"></span><span class="tx">补 Windows 半包测试</span></div>
+      </div>
+
+      <div class="insp-sec">
+        <div class="insp-h"><span class="t">Changed files</span><span class="n">3</span></div>
+        <div class="bar"><i style="width:63%;background:#4e8f5f"></i><i style="width:23%;background:#9c4b57"></i></div>
+        <div class="file">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h5l3 3v8a1 1 0 01-1 1H4a1 1 0 01-1-1v-10a1 1 0 011-1z" stroke="#6d748c" stroke-width="1.1"/></svg>
+          <span class="fp">src/transport.rs</span><span class="stat"><span class="add">+42</span></span>
+        </div>
+        <div class="file">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h5l3 3v8a1 1 0 01-1 1H4a1 1 0 01-1-1v-10a1 1 0 011-1z" stroke="#6d748c" stroke-width="1.1"/></svg>
+          <span class="fp">src/stdin_reader.rs</span><span class="stat"><span class="add">+18</span><span class="del">−7</span></span>
+        </div>
+        <div class="file">
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M4 2.5h5l3 3v8a1 1 0 01-1 1H4a1 1 0 01-1-1v-10a1 1 0 011-1z" stroke="#6d748c" stroke-width="1.1"/></svg>
+          <span class="fp">src/channel.rs</span><span class="stat"><span class="add">+6</span><span class="del">−9</span></span>
+        </div>
+      </div>
+
+      <div class="insp-sec">
+        <div class="insp-h"><span class="t">Context</span><span class="n">38%</span></div>
+        <div class="ctx"><span class="v">12.4k</span><span class="u">/ 32k tokens · auto-compact at 80%</span></div>
+        <div class="track"><i style="width:38%"></i></div>
+      </div>
+
+      <div class="insp-sec" style="flex:1">
+        <div class="insp-h"><span class="t">Terminal</span><span class="n">pty 1</span></div>
+        <div class="term">
+          <div><span class="c">$</span> cargo test -p xai-acp-lib -- transport</div>
+          <div class="dimline">running 12 tests</div>
+          <div><span class="g">ok</span> frame::split_chunk</div>
+          <div><span class="g">ok</span> frame::join_chunks</div>
+          <div><span class="g">ok</span> frame::crlf_pipe</div>
+          <div class="dimline">... 9 more</div>
+          <div class="g">test result: ok. 12 passed</div>
+          <div class="dimline">finished in 0.83s</div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <div class="overlay">
+    <div class="palette">
+      <div class="pal-search">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L14 14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span class="q">comp<span class="caret"></span></span>
+        <span class="esc">ESC</span>
+      </div>
+
+      <div class="pal-group">
+        <div class="pal-label">Command</div>
+        <div class="pal-item on">
+          <span class="ic"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2.5v11M3.5 6.5l4.5 3 4.5-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span>/compact</span><span class="sub">— 把 12.4k tokens 压到摘要</span>
+          <span class="sc">Enter</span>
+        </div>
+        <div class="pal-item">
+          <span class="ic"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M8 3v10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          <span>/clear</span><span class="sub">— 保留工作区，重开会话</span>
+          <span class="sc">Shift+Enter</span>
+        </div>
+      </div>
+
+      <div class="pal-group">
+        <div class="pal-label">Sessions</div>
+        <div class="pal-item">
+          <span class="ic"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5A1.5 1.5 0 014 3h2.5l1.5 2H12a1.5 1.5 0 011.5 1.5v5A1.5 1.5 0 0112 13H4a1.5 1.5 0 01-1.5-1.5v-7z" stroke="currentColor" stroke-width="1.2"/></svg></span>
+          <span>Compare two compaction strategies</span><span class="sub" style="margin-left:6px">· Mon</span>
+        </div>
+        <div class="pal-item">
+          <span class="ic"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5A1.5 1.5 0 014 3h2.5l1.5 2H12a1.5 1.5 0 011.5 1.5v5A1.5 1.5 0 0112 13H4a1.5 1.5 0 01-1.5-1.5v-7z" stroke="currentColor" stroke-width="1.2"/></svg></span>
+          <span>Compile check after workspace refactor</span><span class="sub" style="margin-left:6px">· Sun</span>
+        </div>
+      </div>
+
+      <div class="pal-group" style="padding-bottom:7px">
+        <div class="pal-label">Settings</div>
+        <div class="pal-item">
+          <span class="ic"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+          <span>Permission mode</span><span class="sub" style="margin-left:6px">ask · yolo · read-only</span>
+          <span class="sc">Ctrl+Shift+P</span>
+        </div>
+      </div>
+
+      <div class="pal-foot">
+        <span><kbd>Up / Down</kbd>导航</span>
+        <span><kbd>Enter</kbd>执行</span>
+        <span><kbd>Tab</kbd>补全参数</span>
+        <span style="margin-left:auto;color:#4f5568">cmdk · fuzzy</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const openPalette = (on) => document.body.classList.toggle("palette-open", on);
+  if (location.hash.indexOf("palette") >= 0) openPalette(true);
+  addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(!document.body.classList.contains("palette-open")); }
+    if (e.key === "Escape") openPalette(false);
+  });
+</script>
+</body>
+</html>

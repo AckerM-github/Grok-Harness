@@ -1,3 +1,5 @@
 /target
+/target-desktop
+/.tmp
 **/*.rs.bk
 .DS_Store
