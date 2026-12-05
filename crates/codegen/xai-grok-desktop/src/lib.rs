@@ -8,6 +8,8 @@
 //! 带 `required-features = ["desktop"]`，默认构建不会编到。
 
 pub mod acp;
+pub mod errors;
+pub mod files;
 pub mod frame;
 pub mod leader;
 pub mod settings;

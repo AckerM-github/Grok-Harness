@@ -65,6 +65,47 @@ pub struct NewSession {
     pub modes: Option<Value>,
 }
 
+/// One image pasted into the composer: base64 payload plus its MIME type.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptImage {
+    pub mime_type: String,
+    /// Base64 without the `data:<mime>;base64,` prefix.
+    pub data: String,
+}
+
+/// One row of the leader's session roster (`x.ai/sessions/list`).
+///
+/// The roster carries every session the leader hosts plus recently-touched
+/// dormant sessions read from disk, which is what the left rail lists.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSummary {
+    pub session_id: String,
+    /// Generated title, absent until the first turn ends.
+    #[serde(default)]
+    pub title: Option<String>,
+    pub cwd: String,
+    #[serde(default)]
+    pub is_worktree: bool,
+    #[serde(default)]
+    pub model_id: Option<String>,
+    #[serde(default)]
+    pub yolo: bool,
+    /// `working` | `idle` | `needs_input` | `dormant` | `completed` | `dead`.
+    #[serde(default)]
+    pub activity: Option<String>,
+    /// Ultra-short summary of the last turn, for the row's secondary line.
+    #[serde(default)]
+    pub last_turn_summary: Option<String>,
+    /// True while a resident actor hosts the session (vs. read from disk).
+    #[serde(default)]
+    pub resident: bool,
+    /// Best-effort last-change timestamp (unix millis); roster sort key.
+    #[serde(default)]
+    pub last_change_unix_ms: i64,
+}
+
 pub struct AcpClient {
     rpc: RpcClient,
     events: broadcast::Sender<AcpEvent>,
@@ -176,6 +217,43 @@ impl AcpClient {
         })
     }
 
+    /// Attach to an existing session and replay its transcript.
+    ///
+    /// The leader replays history as ordinary `session/update` notifications, so
+    /// the caller must start listening before this returns: events arrive while
+    /// the call is still in flight.
+    pub async fn load_session(&self, cwd: &Path, session_id: &str) -> Result<NewSession> {
+        let params = json!({
+            "sessionId": session_id,
+            "cwd": cwd.to_string_lossy(),
+            "mcpServers": [],
+        });
+        let result = self.call("session/load", params).await?;
+        Ok(NewSession {
+            session_id: session_id.to_string(),
+            models: result.get("models").cloned(),
+            modes: result.get("modes").cloned(),
+        })
+    }
+
+    /// List every session the leader knows about (`x.ai/sessions/list`).
+    ///
+    /// This is an ACP extension method: the wire name carries the leading
+    /// underscore, while the agent-side router matches the unprefixed spelling.
+    /// The response is `{"sessions": [RosterEntry, ...]}`.
+    pub async fn list_sessions(&self) -> Result<Vec<SessionSummary>> {
+        let result = self
+            .call("_x.ai/sessions/list", json!({}))
+            .await
+            .context("x.ai/sessions/list failed")?;
+        let sessions = result
+            .get("sessions")
+            .or_else(|| result.get("result")?.get("sessions"))
+            .cloned()
+            .unwrap_or_else(|| Value::Array(Vec::new()));
+        serde_json::from_value(sessions).context("unexpected session roster shape")
+    }
+
     /// Switch the model of an existing session.
     ///
     /// The leader broadcasts the switch to every client subscribed to the
@@ -198,10 +276,31 @@ impl AcpClient {
     /// Send a user prompt and await the agent's response (which carries the
     /// stop reason). Updates stream through events meanwhile.
     pub async fn prompt(&self, session_id: &str, text: &str) -> Result<Value> {
-        let params = json!({
-            "sessionId": session_id,
-            "prompt": [{"type": "text", "text": text}],
-        });
+        self.prompt_with_images(session_id, text, &[]).await
+    }
+
+    /// Same as [`Self::prompt`] with images pasted into the composer.
+    ///
+    /// ACP carries images as a `ContentBlock::Image` with base64 `data` (no
+    /// `data:` URL prefix) plus `mimeType`.
+    pub async fn prompt_with_images(
+        &self,
+        session_id: &str,
+        text: &str,
+        images: &[PromptImage],
+    ) -> Result<Value> {
+        let mut blocks = Vec::with_capacity(images.len() + 1);
+        if !text.is_empty() || images.is_empty() {
+            blocks.push(json!({"type": "text", "text": text}));
+        }
+        for image in images {
+            blocks.push(json!({
+                "type": "image",
+                "mimeType": image.mime_type,
+                "data": image.data,
+            }));
+        }
+        let params = json!({ "sessionId": session_id, "prompt": blocks });
         self.call("session/prompt", params).await
     }
 

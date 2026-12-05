@@ -4,8 +4,26 @@ import type {
   BridgeEvent,
   BridgeEventListener,
 } from "./events";
-import type { Bridge, NewSessionResult } from "./bridge";
+import type { Bridge, FileHit, NewSessionResult } from "./bridge";
+import type { SessionRow } from "./session";
 const MODEL_NAME = "grok-4.6";
+
+/** Fixture tree for the `@` picker; matches the mock diff/read files. */
+const MOCK_FILES: FileHit[] = [
+  { path: "src/transport.rs", name: "transport.rs" },
+  { path: "src/stdin_reader.rs", name: "stdin_reader.rs" },
+  { path: "src/channel.rs", name: "channel.rs" },
+  { path: "src/main.rs", name: "main.rs" },
+  { path: "crates/codegen/xai-grok-desktop/src/tauri_app.rs", name: "tauri_app.rs" },
+  {
+    path: "crates/codegen/xai-grok-desktop/ui/src/components/Composer.tsx",
+    name: "Composer.tsx",
+  },
+  {
+    path: "crates/codegen/xai-grok-desktop/design/protocol-notes.md",
+    name: "protocol-notes.md",
+  },
+];
 
 const TITLE = "Refactor ACP transport layer";
 const USER_TEXT =
@@ -37,6 +55,66 @@ const DIFF = [
     text: "+    let msg: AcpRequest = serde_json::from_slice(&frame)?;",
   },
 ];
+
+/*
+ * Diff-panel fixtures: every CHANGED FILES row needs a structured diff, and
+ * the session only keeps diffs that arrived on a tool update - so replay a
+ * few extra Edit calls (including a whole-file delete). parse.ts drops the
+ * @@ hunk headers; diffs.ts rebuilds them from the parsed line numbers.
+ */
+const TRANSPORT_DIFF = [
+  "@@ -1,8 +1,8 @@",
+  " use std::io::{self, BufRead, Read};",
+  "-use xai_acp_lib::framing::LineReader;",
+  "+use xai_acp_lib::transport::{self, LineFrame};",
+  " ",
+  " pub fn read_frame<R: BufRead>(reader: &mut R) -> io::Result<String> {",
+  "-    let mut line = String::new();",
+  "-    reader.read_line(&mut line)?;",
+  "-    Ok(line)",
+  "+    let mut frame = LineFrame::new();",
+  "+    transport::copy_frames(reader, &mut frame)?;",
+  "+    Ok(frame.into_string())",
+  " }",
+  "@@ -41,4 +41,7 @@ fn flush_pending(reader: &mut impl Read) -> io::Result<()> {",
+  "     let mut buf = vec![0; 4096];",
+  "-    let n = reader.read(&mut buf)?;",
+  "-    pending.extend_from_slice(&buf[..n]);",
+  "+    loop {",
+  "+        let n = reader.read(&mut buf)?;",
+  "+        pending.extend_from_slice(&buf[..n]);",
+  "+        if n == 0 { break; }",
+  "+    }",
+  "     Ok(())",
+].join("\n");
+
+const CHANNEL_DIFF = [
+  "@@ -12,5 +12,5 @@",
+  " impl AcpChannel {",
+  "-    pub fn read(&mut self) -> io::Result<Vec<u8>> {",
+  "-        let mut buffer = Vec::new();",
+  "+    pub fn read_frame(&mut self) -> io::Result<LineFrame> {",
+  "+        let mut buffer = LineFrame::new();",
+  "         self.reader.read_to_end(&mut buffer)?;",
+  "     Ok(buffer)",
+].join("\n");
+
+const LEGACY_DIFF = [
+  "@@ -1,13 +0,0 @@",
+  "-fn legacy_pump() {",
+  "-    let mut buffer = Vec::new();",
+  "-    let mut out = String::new();",
+  "-    loop {",
+  "-        let n = stdin().read(&mut buffer)?;",
+  "-        if n == 0 {",
+  "-            break;",
+  "-        }",
+  "-        out.push_str(std::str::from_utf8(&buffer[..n])?);",
+  "-    }",
+  "-    process(&out);",
+  "-    Ok(())",
+  "-}",
+].join("\n");
 
 const PLAN = [
   { content: "读 stdin_reader.rs 现有实现", status: "completed", priority: "high" },
@@ -248,6 +326,64 @@ export function createMockBridge(): Bridge {
       }),
     );
 
+    at(2780, () =>
+      emit("acp:update", {
+        sessionId,
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId: "call-edit-2",
+          title: "Edit",
+          kind: "edit",
+          status: "completed",
+          rawInput: {
+            file_path: "src/transport.rs",
+            added: 42,
+            removed: 0,
+            diff: TRANSPORT_DIFF,
+            files: [{ path: "src/transport.rs", added: 42, removed: 0 }],
+          },
+        },
+      }),
+    );
+    at(2830, () =>
+      emit("acp:update", {
+        sessionId,
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId: "call-edit-3",
+          title: "Edit",
+          kind: "edit",
+          status: "completed",
+          rawInput: {
+            file_path: "src/channel.rs",
+            added: 6,
+            removed: 9,
+            diff: CHANNEL_DIFF,
+            files: [{ path: "src/channel.rs", added: 6, removed: 9 }],
+          },
+        },
+      }),
+    );
+    at(2880, () =>
+      emit("acp:update", {
+        sessionId,
+        update: {
+          sessionUpdate: "tool_call",
+          toolCallId: "call-edit-4",
+          title: "Edit",
+          kind: "edit",
+          status: "completed",
+          rawInput: {
+            file_path: "src/legacy.rs",
+            added: 0,
+            removed: 12,
+            diff: LEGACY_DIFF,
+            files: [{ path: "src/legacy.rs", added: 0, removed: 12 }],
+          },
+        },
+      }),
+    );
+
     at(2950, () =>
       emit("acp:update", {
         sessionId,
@@ -317,8 +453,34 @@ export function createMockBridge(): Bridge {
       return Promise.resolve(result);
     },
 
-    prompt(targetSessionId, text) {
-      if (targetSessionId.length === 0 || text.length === 0) {
+    listSessions() {
+      const rows: SessionRow[] =
+        sessionId === ""
+          ? []
+          : [
+              {
+                sessionId,
+                title: TITLE,
+                cwd: "D:\\Code\\grok-build",
+                activity: "idle",
+                lastChangeUnixMs: Date.now(),
+                resident: true,
+              },
+            ];
+      return Promise.resolve(rows);
+    },
+
+    loadSession(targetSessionId, cwd) {
+      emit("acp:session", {
+        sessionId: targetSessionId,
+        cwd: cwd ?? "D:\\Code\\grok-build",
+        replay: true,
+      });
+      return Promise.resolve();
+    },
+
+    prompt(targetSessionId, text, images) {
+      if (targetSessionId.length === 0 || (text.length === 0 && !images?.length)) {
         return Promise.resolve();
       }
       const gen = generation;
@@ -418,6 +580,23 @@ export function createMockBridge(): Bridge {
 
     openConfig() {
       return Promise.resolve();
+    },
+
+    reconnect() {
+      emit("acp:status", { status: "ready" });
+      return Promise.resolve();
+    },
+
+    searchFiles(query) {
+      const needle = query.trim().toLowerCase();
+      return Promise.resolve(
+        MOCK_FILES.filter(
+          (hit) =>
+            needle.length === 0 ||
+            hit.path.toLowerCase().includes(needle) ||
+            hit.name.toLowerCase().includes(needle),
+        ),
+      );
     },
 
     subscribe(listener) {

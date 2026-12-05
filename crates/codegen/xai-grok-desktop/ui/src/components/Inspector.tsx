@@ -1,6 +1,9 @@
+import { useMemo, useState } from "react";
 import type { ChangedFile, PlanItem, ThreadItem } from "../lib/session";
 import { fileTotals, latestCommandRun, planProgress } from "../lib/session";
+import { collectDiffFiles } from "../lib/diffs";
 import { formatTokens } from "../lib/format";
+import { DiffPanel } from "./DiffPanel";
 import { Check, FileIcon } from "./Icons";
 
 function PlanRow({ item }: { item: PlanItem }) {
@@ -37,9 +40,22 @@ export function Inspector({
   const changedTotal = totals.added + totals.removed;
   const addWidth = changedTotal > 0 ? (totals.added / changedTotal) * 100 : 0;
   const delWidth = changedTotal > 0 ? (totals.removed / changedTotal) * 100 : 0;
+  const diffFiles = useMemo(
+    () => collectDiffFiles(changedFiles, items),
+    [changedFiles, items],
+  );
+  const [selected, setSelected] = useState<number | null>(null);
+
+  const openDiff = (path: string) => {
+    const index = diffFiles.findIndex((file) => file.path === path);
+    if (index >= 0) {
+      setSelected(index);
+    }
+  };
 
   return (
-    <aside className="inspector">
+    <>
+      <aside className="inspector">
       <section className="inspector-section">
         <div className="inspector-head">
           <span className="inspector-label">PLAN</span>
@@ -70,7 +86,13 @@ export function Inspector({
         <div className="changed-list">
           {changedFiles.length > 0 ? (
             changedFiles.map((file) => (
-              <div className="changed-row" key={file.path}>
+              <button
+                type="button"
+                className="changed-row changed-row-button"
+                key={file.path}
+                title={"Open diff: " + file.path}
+                onClick={() => openDiff(file.path)}
+              >
                 <FileIcon size={11} />
                 <span className="changed-path" title={file.path}>
                   {file.path}
@@ -83,7 +105,7 @@ export function Inspector({
                     <span className="stat-del">−{file.removed}</span>
                   ) : null}
                 </span>
-              </div>
+              </button>
             ))
           ) : (
             <div className="inspector-empty">No files changed yet.</div>
@@ -151,5 +173,13 @@ export function Inspector({
         </div>
       </section>
     </aside>
+    {selected !== null && diffFiles[selected] !== undefined ? (
+      <DiffPanel
+        files={diffFiles}
+        initialIndex={selected}
+        onClose={() => setSelected(null)}
+      />
+    ) : null}
+    </>
   );
 }

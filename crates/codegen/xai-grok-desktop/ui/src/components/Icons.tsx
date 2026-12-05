@@ -197,6 +197,16 @@ export function Square({ size, className, strokeWidth }: IconProps) {
   );
 }
 
+export function Alert({ size, className, strokeWidth }: IconProps) {
+  return (
+    <Svg size={size} className={className} strokeWidth={strokeWidth}>
+      <path d="M12 3.6 2.9 19.4h18.2L12 3.6Z" />
+      <path d="M12 9.4v4.4" />
+      <circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
 export function X({ size, className, strokeWidth }: IconProps) {
   return (
     <Svg size={size} className={className} strokeWidth={strokeWidth}>

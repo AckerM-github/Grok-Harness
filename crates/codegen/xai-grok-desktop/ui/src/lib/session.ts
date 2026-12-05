@@ -198,9 +198,40 @@ export interface CommandRun {
   status: ToolStatus;
 }
 
+/** One row of the leader's session roster, as the left rail lists it. */
+export interface SessionRow {
+  sessionId: string;
+  title?: string;
+  cwd: string;
+  /** `working` | `idle` | `needs_input` | `dormant` | `completed` | `dead`. */
+  activity?: string;
+  lastTurnSummary?: string;
+  lastChangeUnixMs?: number;
+  modelId?: string;
+  resident?: boolean;
+}
+
+/**
+ * A failure the composer's banner offers to act on; mirrors the `acp:notice`
+ * payload from `src/errors.rs`.
+ */
+export interface SessionNotice {
+  kind: string;
+  message: string;
+  detail?: string;
+  hint?: string;
+  actions: string[];
+  /** Set once the user retries: keeps the banner from looking inert. */
+  retrying?: boolean;
+}
+
 export interface SessionState {
   connection: AcpStatus;
   connectionDetail?: string;
+  /** 1-based supervisor retry counter, present while reconnecting. */
+  connectionAttempt?: number;
+  /** Last actionable failure, cleared by dismiss or a successful turn. */
+  notice: SessionNotice | null;
   sessionId: string | null;
   title: string;
   /** Everything `session/new` advertised, for the picker. */
@@ -215,6 +246,8 @@ export interface SessionState {
   commands: CommandOption[];
   /** Absolute working directory of the active session, from `acp:session`. */
   cwd: string | null;
+  /** The leader's roster: resident sessions plus recently-touched dormant ones. */
+  sessions: SessionRow[];
   /** Tokens billed in this session so far; null until a turn completes. */
   tokensUsed: number | null;
   items: ThreadItem[];
@@ -236,6 +269,7 @@ function nextId(prefix: string): string {
 export function createInitialState(title: string = DEFAULT_TITLE): SessionState {
   return {
     connection: "connecting",
+    notice: null,
     sessionId: null,
     title,
     models: [],
@@ -244,6 +278,7 @@ export function createInitialState(title: string = DEFAULT_TITLE): SessionState 
     currentModeId: "default",
     commands: [],
     cwd: null,
+    sessions: [],
     tokensUsed: null,
     items: [],
     plan: [],
@@ -870,7 +905,13 @@ export function parseCommands(update: SessionUpdate): CommandOption[] {
       continue;
     }
     const description = item.description;
-    const hint = item.input ?? item.argumentHint ?? item.argument_hint;
+    // ACP models the argument as `input: { hint }`; the TUI sometimes ships a
+    // bare string, so both shapes are accepted.
+    const rawInput = item.input;
+    const hint =
+      typeof rawInput === "object" && rawInput !== null
+        ? (rawInput as Record<string, unknown>).hint
+        : (rawInput ?? item.argumentHint ?? item.argument_hint);
     commands.push({
       name,
       label: "/" + name,
@@ -1076,6 +1117,10 @@ export type SessionAction =
   | { type: "permission-timeout"; requestId: RequestId }
   | { type: "permission-dismissed"; requestId: RequestId }
   | { type: "cancel" }
+  | { type: "sessions"; rows: SessionRow[] }
+  | { type: "notice"; notice: SessionNotice }
+  | { type: "notice-dismissed" }
+  | { type: "notice-retrying" }
   | { type: "reset"; title?: string };
 
 export function sessionReducer(
@@ -1091,7 +1136,24 @@ export function sessionReducer(
         ...createInitialState(action.title ?? "New session"),
         connection: state.connection,
         connectionDetail: state.connectionDetail,
+        sessions: state.sessions,
       };
+
+    case "sessions":
+      return { ...state, sessions: action.rows };
+
+    case "notice":
+      // A new failure supersedes the previous banner: stacking them would push
+      // the composer off screen during a reconnect storm.
+      return { ...state, notice: action.notice };
+
+    case "notice-dismissed":
+      return state.notice === null ? state : { ...state, notice: null };
+
+    case "notice-retrying":
+      return state.notice === null
+        ? state
+        : { ...state, notice: { ...state.notice, retrying: true } };
 
     case "permission-submitting": {
       const items = updatePermission(
@@ -1201,16 +1263,39 @@ export function sessionReducer(
         case "acp:status": {
           const isActive =
             event.payload.status === "ready" ||
-            event.payload.status === "connecting";
+            event.payload.status === "connecting" ||
+            event.payload.status === "reconnecting";
           const running = isActive ? state.running : false;
+          // Back online: the banner has served its purpose.
+          const notice =
+            event.payload.status === "ready" ? null : state.notice;
           return {
             ...state,
             connection: event.payload.status,
             connectionDetail: event.payload.detail,
+            connectionAttempt: event.payload.attempt,
+            notice,
             running,
             items: isActive
               ? state.items
               : closeAllThoughts(state.items, at),
+            lastActivity: at,
+          };
+        }
+
+        case "acp:notice": {
+          const payload = event.payload;
+          return {
+            ...state,
+            notice: {
+              kind: typeof payload.kind === "string" ? payload.kind : "other",
+              message: typeof payload.message === "string" ? payload.message : "",
+              detail: payload.detail,
+              hint: payload.hint,
+              actions: Array.isArray(payload.actions)
+                ? payload.actions.filter((action): action is string => typeof action === "string")
+                : [],
+            },
             lastActivity: at,
           };
         }
@@ -1224,6 +1309,7 @@ export function sessionReducer(
             // whatever the live updates already moved forward.
             return {
               ...state,
+              sessions: state.sessions,
               models: parsed === null ? state.models : parsed.models,
               currentModelId:
                 parsed === null ? state.currentModelId : parsed.currentModelId,
@@ -1240,6 +1326,7 @@ export function sessionReducer(
             connection: state.connection,
             sessionId: event.payload.sessionId,
             cwd,
+            sessions: state.sessions,
             models: parsed?.models ?? [],
             currentModelId: parsed?.currentModelId ?? null,
             // No published set means the leader expects the client to fall

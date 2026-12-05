@@ -1,5 +1,8 @@
+import { useState } from "react";
 import type { ToolBlock } from "../lib/session";
+import { diffFileFromTool } from "../lib/diffs";
 import { formatDuration } from "../lib/format";
+import { DiffPanel } from "./DiffPanel";
 import {
   BookOpen,
   ChevronRight,
@@ -32,6 +35,7 @@ function outputClass(line: string): string {
 }
 
 export function ToolCard({ block }: { block: ToolBlock }) {
+  const [expanded, setExpanded] = useState(false);
   const running = block.status === "in_progress" || block.status === "pending";
   const failed = block.status === "failed";
   const duration =
@@ -49,6 +53,16 @@ export function ToolCard({ block }: { block: ToolBlock }) {
           <span className="tool-target">{block.target}</span>
         ) : null}
         <span className="tool-spacer" />
+        {block.toolKind === "edit" && block.diff.length > 0 ? (
+          <button
+            type="button"
+            className="tool-diff-toggle"
+            onClick={() => setExpanded(true)}
+            title="Open the full diff"
+          >
+            expand
+          </button>
+        ) : null}
         {hasStats ? (
           <span className="tool-stats">
             {block.added > 0 ? (
@@ -115,6 +129,13 @@ export function ToolCard({ block }: { block: ToolBlock }) {
           <ChevronRight size={11} />
           <span>{block.filePath ?? "No diff payload in this update"}</span>
         </div>
+      ) : null}
+
+      {expanded ? (
+        <DiffPanel
+          files={[diffFileFromTool(block)]}
+          onClose={() => setExpanded(false)}
+        />
       ) : null}
     </div>
   );

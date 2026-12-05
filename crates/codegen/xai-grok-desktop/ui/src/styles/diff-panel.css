@@ -1,0 +1,339 @@
+/* ------------------------------------------------------------------ */
+/* Full unified-diff viewer (DiffPanel.tsx)                            */
+/* ------------------------------------------------------------------ */
+
+.diff-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 46px 34px;
+  background: rgba(6, 7, 11, 0.68);
+  backdrop-filter: blur(3px);
+  animation: diff-overlay-in 120ms ease-out;
+}
+
+@keyframes diff-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.diff-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  outline: none;
+}
+
+/* ---- header ---- */
+
+.diff-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 42px;
+  padding: 7px 10px 7px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+
+.diff-head-file {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.diff-head-file > svg {
+  flex: none;
+  color: #697087;
+}
+
+.diff-path {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.diff-badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.diff-badge-added {
+  color: var(--green-soft);
+  background: rgba(120, 176, 110, 0.12);
+  border-color: rgba(120, 176, 110, 0.34);
+}
+
+.diff-badge-modified {
+  color: var(--accent-hi);
+  background: var(--accent-dim);
+  border-color: rgba(141, 129, 221, 0.36);
+}
+
+.diff-badge-deleted {
+  color: var(--rose-soft);
+  background: rgba(224, 103, 122, 0.11);
+  border-color: rgba(224, 103, 122, 0.34);
+}
+
+.diff-stats {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.diff-stats .stat-add {
+  color: var(--green);
+}
+
+.diff-stats .stat-del {
+  color: #de8e9b;
+}
+
+.diff-head-nav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.diff-position {
+  margin-right: 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #6a7186;
+}
+
+.diff-nav,
+.diff-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: transparent;
+  color: #9aa1b6;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.diff-nav:hover,
+.diff-close:hover {
+  border-color: rgba(141, 129, 221, 0.45);
+  background: var(--accent-dim);
+  color: var(--accent-hi);
+}
+
+.diff-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.diff-nav:disabled:hover {
+  border-color: var(--line-2);
+  background: transparent;
+  color: #9aa1b6;
+}
+
+.diff-nav:focus-visible,
+.diff-close:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---- diff body ---- */
+
+.diff-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #101320;
+}
+
+.diff-lines {
+  min-width: 100%;
+  width: max-content;
+  padding: 6px 0 10px;
+}
+
+.diff-line {
+  display: grid;
+  grid-template-columns: 46px 46px 15px minmax(max-content, 1fr);
+  align-items: baseline;
+  min-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 20px;
+  color: #aab1c5;
+}
+
+.diff-no {
+  padding-right: 9px;
+  text-align: right;
+  font-size: 9.5px;
+  color: #5b6278;
+  user-select: none;
+}
+
+.diff-marker {
+  user-select: none;
+  text-align: center;
+}
+
+.diff-code {
+  padding-left: 6px;
+  padding-right: 16px;
+  white-space: pre;
+}
+
+.diff-line-add {
+  background: rgba(122, 180, 110, 0.09);
+}
+
+.diff-line-add .diff-marker,
+.diff-line-add .diff-code {
+  color: var(--green-soft);
+}
+
+.diff-line-del {
+  background: rgba(224, 103, 122, 0.08);
+}
+
+.diff-line-del .diff-marker,
+.diff-line-del .diff-code {
+  color: var(--rose-soft);
+}
+
+.diff-line-ctx .diff-code {
+  color: #aab1c5;
+}
+
+.diff-line-hunk {
+  display: block;
+  padding: 3px 14px;
+  margin: 5px 0;
+  font-size: 9.8px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: var(--accent-hi);
+  background: rgba(141, 129, 221, 0.1);
+}
+
+.diff-empty {
+  max-width: 520px;
+  padding: 26px 20px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #6d748a;
+}
+
+/* ---- footer ---- */
+
+.diff-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+  background: #151722;
+  font-family: var(--font-mono);
+  font-size: 9.2px;
+  letter-spacing: 0.02em;
+  color: #6d748a;
+}
+
+/* ------------------------------------------------------------------ */
+/* Entry points: interactive CHANGED FILES rows + tool-card expand     */
+/* (index.css owns the layouts; only the button affordance lives here) */
+/* ------------------------------------------------------------------ */
+
+.changed-row-button {
+  width: 100%;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background 90ms ease,
+    color 90ms ease;
+}
+
+.changed-row-button:hover {
+  background: var(--accent-dim);
+}
+
+.changed-row-button:hover .changed-path {
+  color: var(--text);
+}
+
+.changed-row-button:hover > svg {
+  color: var(--accent-hi);
+}
+
+.changed-row-button:focus-visible {
+  outline: 1px solid rgba(141, 129, 221, 0.55);
+  outline-offset: -1px;
+}
+
+.changed-row-button:active {
+  background: rgba(141, 129, 221, 0.18);
+}
+
+.tool-diff-toggle {
+  flex: none;
+  margin-left: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: transparent;
+  color: #8d95ab;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tool-diff-toggle:hover {
+  border-color: rgba(141, 129, 221, 0.45);
+  background: var(--accent-dim);
+  color: var(--accent-hi);
+}

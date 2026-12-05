@@ -12,6 +12,7 @@ export function ConversationHeader({
   running,
   pendingPermissions,
   waitingSince,
+  attempt,
   onStop,
 }: {
   title: string;
@@ -20,6 +21,7 @@ export function ConversationHeader({
   running: boolean;
   pendingPermissions: number;
   waitingSince?: number;
+  attempt?: number;
   onStop: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -47,6 +49,15 @@ export function ConversationHeader({
   } else if (connection === "connecting") {
     pillClass = "status-connecting";
     pillText = "Connecting…";
+    showStop = false;
+  } else if (connection === "reconnecting") {
+    // The supervisor retries a few times; say which attempt it is on so the
+    // pill does not look stuck while the leader restarts.
+    pillClass = "status-connecting";
+    pillText =
+      attempt !== undefined && attempt > 0
+        ? "Reconnecting · attempt " + attempt
+        : "Reconnecting…";
     showStop = false;
   } else if (waiting) {
     pillClass = "status-waiting";

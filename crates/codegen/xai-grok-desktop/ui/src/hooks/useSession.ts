@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer } from "react";
 import { getBridge } from "../lib/bridge";
+import type { PromptImage } from "../lib/bridge";
 import {
   PERMISSION_DECISION_LABEL,
   createInitialState,
@@ -10,6 +11,7 @@ import {
 import type {
   PermissionDecision,
   RequestId,
+  SessionRow,
   SessionState,
 } from "../lib/session";
 
@@ -22,7 +24,11 @@ const PERMISSION_CONFIRM_TIMEOUT_MS = 8000;
 export interface SessionController {
   state: SessionState;
   newSession: (cwd: string) => Promise<void>;
-  sendPrompt: (text: string) => Promise<void>;
+  /** Re-read the leader's roster (left rail). */
+  refreshSessions: () => Promise<void>;
+  /** Attach this window to an existing session; the leader replays history. */
+  openSession: (row: SessionRow) => Promise<void>;
+  sendPrompt: (text: string, images?: PromptImage[]) => Promise<void>;
   /** Switch the session's model; followers pick it up via `model_changed`. */
   setModel: (modelId: string) => Promise<void>;
   /** Switch the ACP session mode; the leader echoes `current_mode_update`. */
@@ -32,6 +38,9 @@ export interface SessionController {
     decision: PermissionDecision,
   ) => Promise<void>;
   cancel: () => Promise<void>;
+  /** Run one action offered by the failure banner (`retry` / `open-config` / `copy-login`). */
+  runNoticeAction: (action: string) => void;
+  dismissNotice: () => void;
 }
 
 export function useSession(): SessionController {
@@ -58,6 +67,29 @@ export function useSession(): SessionController {
     return () => window.clearTimeout(timer);
   }, [state.running, state.pendingPermissions, state.lastActivity]);
 
+  const refreshSessions = useCallback(async () => {
+    try {
+      const rows = await bridge.listSessions();
+      dispatch({ type: "sessions", rows });
+    } catch (error) {
+      console.warn("[bridge] list_sessions failed", error);
+    }
+  }, [bridge]);
+
+  // The roster only changes when a session starts or a turn ends, so poll it at
+  // those two edges instead of streaming `x.ai/sessions/changed`.
+  useEffect(() => {
+    if (state.connection === "ready") {
+      void refreshSessions();
+    }
+  }, [state.connection, refreshSessions]);
+
+  useEffect(() => {
+    if (!state.running && state.sessionId !== null) {
+      void refreshSessions();
+    }
+  }, [state.running, state.sessionId, refreshSessions]);
+
   const newSession = useCallback(
     async (cwd: string) => {
       dispatch({ type: "reset" });
@@ -70,13 +102,66 @@ export function useSession(): SessionController {
     [bridge],
   );
 
+  const openSession = useCallback(
+    async (row: SessionRow) => {
+      if (row.sessionId === state.sessionId) {
+        return;
+      }
+      // Announce the switch immediately; `load_session` replays the transcript
+      // before it returns, and those updates must land on the new session. The
+      // roster title is seeded here because a replay does not resend
+      // `session_info_update` when the session was already titled.
+      dispatch({ type: "reset", title: row.title ?? "New session" });
+      try {
+        await bridge.loadSession(row.sessionId, row.cwd || undefined);
+      } catch (error) {
+        console.warn("[bridge] load_session failed", error);
+      }
+    },
+    [bridge, state.sessionId],
+  );
+
+  const dismissNotice = useCallback(() => {
+    dispatch({ type: "notice-dismissed" });
+  }, []);
+
+  const runNoticeAction = useCallback(
+    (action: string) => {
+      switch (action) {
+        case "retry":
+          dispatch({ type: "notice-retrying" });
+          void bridge.reconnect().catch((error: unknown) => {
+            console.warn("[bridge] reconnect failed", error);
+          });
+          return;
+        case "open-config":
+          void bridge.openConfig().catch((error: unknown) => {
+            console.warn("[bridge] open_config failed", error);
+          });
+          return;
+        case "copy-login":
+          // The clipboard API needs a secure context; the Tauri webview
+          // qualifies, and a plain browser preview simply logs the failure.
+          void navigator.clipboard
+            ?.writeText("grok login")
+            .catch((error: unknown) => {
+              console.warn("[bridge] clipboard write failed", error);
+            });
+          return;
+        default:
+          console.warn("[bridge] unknown notice action", action);
+      }
+    },
+    [bridge],
+  );
+
   const sendPrompt = useCallback(
-    async (text: string) => {
+    async (text: string, images?: PromptImage[]) => {
       if (state.sessionId === null) {
         return;
       }
       try {
-        await bridge.prompt(state.sessionId, text);
+        await bridge.prompt(state.sessionId, text, images);
       } catch (error) {
         console.warn("[bridge] prompt failed", error);
       }
@@ -163,10 +248,14 @@ export function useSession(): SessionController {
   return {
     state,
     newSession,
+    refreshSessions,
+    openSession,
     sendPrompt,
     setModel,
     setMode,
     answerPermission,
     cancel,
+    runNoticeAction,
+    dismissNotice,
   };
 }

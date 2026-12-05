@@ -8,7 +8,8 @@ pub mod client;
 pub mod rpc;
 
 pub use client::{
-    AcpClient, AcpEvent, CLIENT_TYPE, CLIENT_VERSION, NewSession, allow_once_option_id,
+    AcpClient, AcpEvent, CLIENT_TYPE, CLIENT_VERSION, NewSession, PromptImage, SessionSummary,
+    allow_once_option_id,
 };
 pub use rpc::{
     ChannelTransport, IncomingRequest, RpcClient, RpcError, RpcEvent, RpcResponse, Transport,

@@ -6,6 +6,7 @@
 //! `ui/src/lib/events.ts` (camelCase fields, `acp:` event names).
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -15,7 +16,8 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::{broadcast, watch};
 
-use crate::acp::{AcpClient, AcpEvent};
+use crate::acp::{AcpClient, AcpEvent, PromptImage};
+use crate::errors;
 
 /// Event names consumed by `ui/src/lib/bridge.ts`.
 const EVENT_STATUS: &str = "acp:status";
@@ -23,6 +25,8 @@ const EVENT_SESSION: &str = "acp:session";
 const EVENT_UPDATE: &str = "acp:update";
 const EVENT_REQUEST: &str = "acp:request";
 const EVENT_RESOLVED: &str = "acp:resolved";
+/// Why a command failed, in a shape the UI can render (see `src/errors.rs`).
+const EVENT_NOTICE: &str = "acp:notice";
 
 /// Re-send the current state shortly after a page load. React subscribes in a
 /// `useEffect`, which can run after the ACP task already emitted
@@ -61,6 +65,8 @@ pub struct AppState {
     acp: watch::Sender<AcpState>,
     acp_rx: watch::Receiver<AcpState>,
     session: Mutex<SessionSlot>,
+    /// Guards against two connection supervisors racing onto the same socket.
+    supervising: AtomicBool,
     app: AppHandle,
 }
 
@@ -110,6 +116,7 @@ pub fn run() -> anyhow::Result<()> {
                 acp,
                 acp_rx,
                 session: Mutex::new(SessionSlot::default()),
+                supervising: AtomicBool::new(false),
                 app: handle.clone(),
             });
             spawn_connect(handle);
@@ -123,11 +130,15 @@ pub fn run() -> anyhow::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             new_session,
+            list_sessions,
+            load_session,
+            search_files,
             set_model,
             set_mode,
             prompt,
             answer,
             cancel,
+            reconnect,
             window_control,
             read_settings,
             set_workspace,
@@ -173,79 +184,150 @@ fn fit_window_to_monitor(app: &AppHandle) {
 /* ACP background loop                                                */
 /* ------------------------------------------------------------------ */
 
+/// Restart delays for the connection supervisor. The leader is a shared
+/// daemon, so a crash (or a laptop waking from sleep) usually heals on the first
+/// retry; the later delays only matter when the grok binary itself is missing.
+const RECONNECT_DELAYS: [Duration; 3] = [
+    Duration::from_secs(2),
+    Duration::from_secs(5),
+    Duration::from_secs(10),
+];
+
+/// Start the connection supervisor.
+///
+/// Only one supervisor may run at a time: a manual `reconnect` issued while the
+/// retry loop is sleeping would otherwise race a second client onto the same
+/// leader socket.
 fn spawn_connect(app: AppHandle) {
-    let runtime = {
-        let state = app.state::<AppState>();
-        state.runtime.handle().clone()
-    };
+    let state = app.state::<AppState>();
+    if state.supervising.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let runtime = state.runtime.handle().clone();
+    drop(state);
 
     runtime.spawn(async move {
-        emit(&app, EVENT_STATUS, json!({ "status": "connecting" }));
-
-        let client = match AcpClient::connect().await {
-            Ok(client) => Arc::new(client),
-            Err(error) => {
-                fail_connect(
-                    &app,
-                    format!("failed to connect to the grok leader: {error:#}"),
-                );
-                return;
-            }
-        };
-
-        if let Err(error) = client.initialize().await {
-            fail_connect(&app, format!("ACP initialize failed: {error:#}"));
-            return;
-        }
-
-        {
-            let state = app.state::<AppState>();
-            state.acp.send_replace(AcpState::Ready(Arc::clone(&client)));
-        }
-        emit(&app, EVENT_STATUS, json!({ "status": "ready" }));
-
-        pump_events(app, client).await;
+        supervise(app.clone()).await;
+        app.state::<AppState>().supervising.store(false, Ordering::SeqCst);
     });
 }
 
-async fn pump_events(app: AppHandle, client: Arc<AcpClient>) {
+/// Connect, pump events, and reconnect with backoff until the leader is gone
+/// for good. Every state change is mirrored to the UI as `acp:status`.
+async fn supervise(app: AppHandle) {
+    let mut attempt = 0usize;
+    let mut last_error = String::new();
+    loop {
+        {
+            let state = app.state::<AppState>();
+            state.acp.send_replace(AcpState::Connecting);
+        }
+        emit(&app, EVENT_STATUS, json!({ "status": "connecting" }));
+
+        match connect_once(&app).await {
+            Ok(client) => {
+                attempt = 0;
+                last_error.clear();
+                pump_events(&app, client).await;
+                {
+                    let state = app.state::<AppState>();
+                    // Commands now fail fast instead of waiting on a dead transport.
+                    state.acp.send_replace(AcpState::Disconnected);
+                }
+                emit(&app, EVENT_STATUS, json!({ "status": "disconnected" }));
+            }
+            Err(message) => last_error = message,
+        }
+
+        if attempt >= RECONNECT_DELAYS.len() {
+            let message = if last_error.is_empty() {
+                "the ACP connection closed and could not be re-established".to_string()
+            } else {
+                last_error
+            };
+            fail_connect(&app, message);
+            break;
+        }
+
+        let delay = RECONNECT_DELAYS[attempt];
+        attempt += 1;
+        emit(
+            &app,
+            EVENT_STATUS,
+            json!({
+                "status": "reconnecting",
+                "attempt": attempt,
+                "of": RECONNECT_DELAYS.len(),
+                "detail": last_error,
+            }),
+        );
+        tokio::time::sleep(delay).await;
+    }
+}
+
+async fn connect_once(app: &AppHandle) -> Result<Arc<AcpClient>, String> {
+    let client = match AcpClient::connect().await {
+        Ok(client) => Arc::new(client),
+        Err(error) => {
+            emit(app, EVENT_NOTICE, errors::notice(&error));
+            return Err(format!("failed to connect to the grok leader: {error:#}"));
+        }
+    };
+
+    if let Err(error) = client.initialize().await {
+        return Err(format!("ACP initialize failed: {error:#}"));
+    }
+
+    {
+        let state = app.state::<AppState>();
+        state.acp.send_replace(AcpState::Ready(Arc::clone(&client)));
+    }
+    emit(app, EVENT_STATUS, json!({ "status": "ready" }));
+    Ok(client)
+}
+
+/// Pump events until the transport dies. The caller owns the reconnect policy.
+async fn pump_events(app: &AppHandle, client: Arc<AcpClient>) {
     let mut events = client.events();
     loop {
         match events.recv().await {
             Ok(AcpEvent::Update { session_id, update }) => {
                 log_tool_updates(&session_id, &update);
+                // A provider failure mid-turn (401, 429) arrives as an error on
+                // the update, not as a failed request: surface it as a notice so
+                // the banner can offer a retry instead of leaving the user
+                // staring at a stopped turn.
+                if let Some(text) = update_error_text(&update) {
+                    if let Some(notice) = errors::notice_from_text(&text) {
+                        emit(app, EVENT_NOTICE, notice);
+                    }
+                }
                 if let Some(tool_call_id) = resolved_tool_call_id(&update) {
-                    emit(&app, EVENT_RESOLVED, json!({ "toolCallId": tool_call_id }));
+                    emit(app, EVENT_RESOLVED, json!({ "toolCallId": tool_call_id }));
                     continue;
                 }
                 emit(
-                    &app,
+                    app,
                     EVENT_UPDATE,
                     json!({ "sessionId": session_id, "update": update }),
                 );
             }
             Ok(AcpEvent::Request { id, method, params }) => {
                 log_request(&method, &params);
-                emit(&app, EVENT_REQUEST, request_event(id, &method, &params));
+                emit(app, EVENT_REQUEST, request_event(id, &method, &params));
             }
             Ok(AcpEvent::Resolved {
                 session_id,
                 tool_call_id,
             }) => {
                 tracing::debug!(%session_id, %tool_call_id, "interaction resolved by another client");
-                emit(&app, EVENT_RESOLVED, json!({ "toolCallId": tool_call_id }));
+                emit(app, EVENT_RESOLVED, json!({ "toolCallId": tool_call_id }));
             }
-            Ok(AcpEvent::Disconnected) => {
-                mark_disconnected(&app);
-                break;
-            }
+            Ok(AcpEvent::Disconnected) => break,
             Err(broadcast::error::RecvError::Lagged(skipped)) => {
                 tracing::warn!(skipped, "ACP event stream lagged; some updates were dropped");
             }
-            Err(broadcast::error::RecvError::Closed) => {
-                mark_disconnected(&app);
-                break;
-            }
+            Err(broadcast::error::RecvError::Closed) => break,
         }
     }
 }
@@ -312,6 +394,28 @@ fn request_kind(method: &str) -> &'static str {
     }
 }
 
+/// Pull a provider error message out of a `session/update`.
+///
+/// The leader reports mid-turn provider failures either as a plain string in
+/// `error` or as an object with a `message` field, sometimes nested under
+/// `_meta`. Anything else is a normal update.
+fn update_error_text(update: &Value) -> Option<String> {
+    for candidate in [update.get("error"), update.pointer("/_meta/error")] {
+        let Some(value) = candidate else { continue };
+        if let Some(text) = value.as_str() {
+            if !text.trim().is_empty() {
+                return Some(text.to_string());
+            }
+        }
+        if let Some(text) = value.get("message").and_then(Value::as_str) {
+            if !text.trim().is_empty() {
+                return Some(text.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// A `session/update` with `sessionUpdate == "interaction_resolved"` can
 /// arrive directly (the client already unwraps `x.ai/session_notification`).
 fn resolved_tool_call_id(update: &Value) -> Option<String> {
@@ -343,14 +447,12 @@ fn fail_connect(app: &AppHandle, message: String) {
     emit(app, EVENT_STATUS, json!({ "status": "error", "detail": message }));
 }
 
-fn mark_disconnected(app: &AppHandle) {
-    {
-        let state = app.state::<AppState>();
-        if !matches!(*state.acp.borrow(), AcpState::Failed(_)) {
-            state.acp.send_replace(AcpState::Disconnected);
-        }
-    }
-    emit(app, EVENT_STATUS, json!({ "status": "disconnected" }));
+/// Report a failed ACP command as a structured notice and return the string the
+/// rejected promise carries. The notice carries the classification the composer
+/// renders as an actionable banner (auth, rate limit, leader down, other).
+fn acp_error(app: &AppHandle, what: &str, error: anyhow::Error) -> String {
+    emit(app, EVENT_NOTICE, errors::notice(&error));
+    format!("{what}: {error:#}")
 }
 
 /// Re-emit the current connection/session state, used after a page load.
@@ -405,7 +507,7 @@ async fn new_session(state: State<'_, AppState>, cwd: String) -> Result<Value, S
     let created = client
         .new_session_info(&cwd)
         .await
-        .map_err(|error| format!("session/new failed: {error:#}"))?;
+        .map_err(|error| acp_error(&state.app, "session/new failed", error))?;
     let session_id = created.session_id;
 
     // The model and mode catalogues come from session/new; the composer's chips
@@ -433,6 +535,101 @@ async fn new_session(state: State<'_, AppState>, cwd: String) -> Result<Value, S
     Ok(payload)
 }
 
+/// List the leader's session roster for the left rail.
+///
+/// The roster is a machine-wide list: resident sessions plus recently-touched
+/// dormant ones read from disk. It is polled once when the UI mounts and after
+/// each turn, not streamed.
+#[tauri::command]
+async fn list_sessions(state: State<'_, AppState>) -> Result<Value, String> {
+    let client = state.client().await?;
+    let sessions = client
+        .list_sessions()
+        .await
+        .map_err(|error| format!("{error:#}"))?;
+    serde_json::to_value(sessions)
+        .map_err(|error| format!("failed to serialise the session roster: {error:#}"))
+}
+
+/// Search the workspace for the composer's `@` reference picker.
+///
+/// The walk runs on a blocking thread: a cold NTFS cache over a few thousand
+/// files costs tens of milliseconds, which would otherwise jitter the webview
+/// runtime. The session's own directory wins over the remembered workspace so
+/// reopening an older session searches the tree it actually runs in.
+#[tauri::command]
+async fn search_files(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Value, String> {
+    let session_cwd = {
+        let slot = state.session()?;
+        slot.cwd.clone()
+    };
+    let remembered = crate::settings::read_last_workspace(&xai_dirs::grok_home())
+        .map(PathBuf::from);
+    let root = crate::files::resolve_root(session_cwd, remembered);
+    let limit = limit.unwrap_or(40).clamp(1, 200);
+
+    let hits = tokio::task::spawn_blocking(move || crate::files::search(&root, &query, limit))
+        .await
+        .map_err(|error| format!("the file search panicked: {error}"))?;
+    serde_json::to_value(hits).map_err(|error| format!("failed to serialise the file list: {error:#}"))
+}
+
+/// Attach this window to an existing session.
+///
+/// The leader replays the transcript as `session/update` notifications while
+/// `session/load` is still in flight, so the session is announced to the UI
+/// first: otherwise the replay would render against the previous session.
+#[tauri::command]
+async fn load_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    cwd: Option<String>,
+) -> Result<Value, String> {
+    let client = state.client().await?;
+    let cwd = resolve_cwd(cwd.as_deref().unwrap_or_default());
+
+    let early = json!({
+        "sessionId": session_id,
+        "cwd": cwd.to_string_lossy(),
+        "replay": true,
+    });
+    {
+        let mut slot = state.session()?;
+        slot.session_id = Some(session_id.clone());
+        slot.cwd = Some(cwd.clone());
+        slot.payload = Some(early.clone());
+    }
+    emit(&state.app, EVENT_SESSION, early);
+
+    let loaded = client
+        .load_session(&cwd, &session_id)
+        .await
+        .map_err(|error| acp_error(&state.app, "session/load failed", error))?;
+
+    let mut payload = json!({
+        "sessionId": session_id,
+        "cwd": cwd.to_string_lossy(),
+        "replay": true,
+    });
+    if let Some(object) = payload.as_object_mut() {
+        if let Some(models) = loaded.models {
+            object.insert("models".to_string(), models);
+        }
+        if let Some(modes) = loaded.modes {
+            object.insert("modes".to_string(), modes);
+        }
+    }
+    if let Ok(mut slot) = state.session() {
+        slot.payload = Some(payload.clone());
+    }
+    emit(&state.app, EVENT_SESSION, payload.clone());
+    Ok(payload)
+}
+
 /// Switch the active session's model.
 ///
 /// The leader broadcasts the switch to every client attached to the session, so
@@ -448,7 +645,7 @@ async fn set_model(
     client
         .set_model(&session_id, &model_id)
         .await
-        .map_err(|error| format!("session/setModel failed: {error:#}"))
+        .map_err(|error| acp_error(&state.app, "session/setModel failed", error))
 }
 
 /// Switch the active session's mode. Same fan-out rule as set_model: the UI
@@ -463,7 +660,7 @@ async fn set_mode(
     client
         .set_mode(&session_id, &mode_id)
         .await
-        .map_err(|error| format!("session/set_mode failed: {error:#}"))
+        .map_err(|error| acp_error(&state.app, "session/set_mode failed", error))
 }
 
 #[tauri::command]
@@ -471,12 +668,14 @@ async fn prompt(
     state: State<'_, AppState>,
     session_id: String,
     text: String,
+    images: Option<Vec<PromptImage>>,
 ) -> Result<Value, String> {
     let client = state.client().await?;
+    let images = images.unwrap_or_default();
     client
-        .prompt(&session_id, &text)
+        .prompt_with_images(&session_id, &text, &images)
         .await
-        .map_err(|error| format!("session/prompt failed: {error:#}"))
+        .map_err(|error| acp_error(&state.app, "session/prompt failed", error))
 }
 
 #[tauri::command]
@@ -488,7 +687,7 @@ async fn answer(
     let client = state.client().await?;
     client
         .answer(id, normalize_permission_result(result))
-        .map_err(|error| format!("permission answer failed: {error:#}"))?;
+        .map_err(|error| acp_error(&state.app, "permission answer failed", error))?;
     Ok(Value::Null)
 }
 
@@ -497,8 +696,24 @@ async fn cancel(state: State<'_, AppState>, session_id: String) -> Result<Value,
     let client = state.client().await?;
     client
         .cancel(&session_id)
-        .map_err(|error| format!("session/cancel failed: {error:#}"))?;
+        .map_err(|error| acp_error(&state.app, "session/cancel failed", error))?;
     Ok(json!({ "cancelled": true }))
+}
+
+/// Restart the ACP connection after the supervisor ran out of retries.
+///
+/// The supervisor stampedes are guarded by `AppState::supervising`, so clicking
+/// retry twice is harmless.
+#[tauri::command]
+async fn reconnect(app: AppHandle) -> Result<Value, String> {
+    {
+        let state = app.state::<AppState>();
+        if matches!(*state.acp.borrow(), AcpState::Ready(_)) {
+            return Ok(json!({ "status": "ready" }));
+        }
+    }
+    spawn_connect(app);
+    Ok(json!({ "status": "connecting" }))
 }
 
 #[tauri::command]

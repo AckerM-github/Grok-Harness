@@ -7,6 +7,7 @@ import { Composer } from "./components/Composer";
 import { ConversationHeader } from "./components/ConversationHeader";
 import { Inspector } from "./components/Inspector";
 import { LeftRail } from "./components/LeftRail";
+import { NoticeBar } from "./components/NoticeBar";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Thread } from "./components/Thread";
 import { TitleBar } from "./components/TitleBar";
@@ -16,11 +17,14 @@ export default function App() {
   const {
     state,
     newSession,
+    openSession,
     sendPrompt,
     setModel,
     setMode,
     answerPermission,
     cancel,
+    runNoticeAction,
+    dismissNotice,
   } = useSession();
   const settings = useSettings();
   const [palette, setPalette] = useState<{
@@ -67,6 +71,7 @@ export default function App() {
     void newSession(settings.workspace ?? "");
   }, [newSession, settings.workspace]);
 
+
   return (
     <div className="app">
       <TitleBar
@@ -77,10 +82,13 @@ export default function App() {
         <LeftRail
           activeTitle={state.title}
           hasSession={state.sessionId !== null}
+          currentSessionId={state.sessionId}
+          sessions={state.sessions}
           workspace={workspace}
           modelLabel={modelLabel}
           tokensUsed={state.tokensUsed}
           onNewSession={startSession}
+          onOpenSession={(row) => void openSession(row)}
           onOpenSettings={settings.openPanel}
           onOpenWelcome={() => setWelcome(true)}
         />
@@ -92,6 +100,7 @@ export default function App() {
             running={state.running}
             pendingPermissions={state.pendingPermissions}
             waitingSince={state.waitingSince}
+            attempt={state.connectionAttempt}
             onStop={() => {
               void cancel();
             }}
@@ -102,6 +111,15 @@ export default function App() {
               void answerPermission(requestId, decision);
             }}
           />
+          {state.notice ? (
+            <div className="notice-dock">
+              <NoticeBar
+                notice={state.notice}
+                onAction={runNoticeAction}
+                onDismiss={dismissNotice}
+              />
+            </div>
+          ) : null}
           <Composer
             onSend={sendPrompt}
             models={state.models}
@@ -114,6 +132,7 @@ export default function App() {
             onSelectMode={(modeId) => {
               void setMode(modeId);
             }}
+            commands={state.commands}
           />
         </main>
         <Inspector

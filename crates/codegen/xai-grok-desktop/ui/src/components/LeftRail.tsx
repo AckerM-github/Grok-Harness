@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatTokens } from "../lib/format";
+import type { SessionRow } from "../lib/session";
 import { Cpu, Folder, Gauge, Plus, Search, Settings, Sparkles } from "./Icons";
 
 function shortPath(path: string | null): string {
@@ -10,22 +11,82 @@ function shortPath(path: string | null): string {
   return parts.length > 0 ? parts[parts.length - 1] : path;
 }
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Compact age, in the same voice as the mock: now / 5m / 3h / Tue / Dec 3. */
+function ageLabel(ms: number | undefined, now: number): string {
+  if (ms === undefined) {
+    return "";
+  }
+  const delta = Math.max(0, now - ms);
+  if (delta < MINUTE) {
+    return "now";
+  }
+  if (delta < HOUR) {
+    return `${Math.floor(delta / MINUTE)}m`;
+  }
+  if (delta < DAY) {
+    return `${Math.floor(delta / HOUR)}h`;
+  }
+  const at = new Date(ms);
+  if (delta < 7 * DAY) {
+    return at.toLocaleDateString(undefined, { weekday: "short" });
+  }
+  return at.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+type Group = { label: string; rows: SessionRow[] };
+
+/** Bucket the roster into Today / Yesterday / Older, preserving leader order. */
+function groupRows(rows: SessionRow[], now: number): Group[] {
+  const today: SessionRow[] = [];
+  const yesterday: SessionRow[] = [];
+  const older: SessionRow[] = [];
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  for (const row of rows) {
+    const at = row.lastChangeUnixMs;
+    if (at === undefined) {
+      older.push(row);
+    } else if (at >= startOfToday.getTime()) {
+      today.push(row);
+    } else if (at >= startOfToday.getTime() - DAY) {
+      yesterday.push(row);
+    } else {
+      older.push(row);
+    }
+  }
+  return [
+    { label: "Today", rows: today },
+    { label: "Yesterday", rows: yesterday },
+    { label: "Older", rows: older },
+  ].filter((group) => group.rows.length > 0);
+}
+
 export function LeftRail({
   activeTitle,
   hasSession,
+  currentSessionId,
+  sessions,
   workspace,
   modelLabel,
   tokensUsed,
   onNewSession,
+  onOpenSession,
   onOpenSettings,
   onOpenWelcome,
 }: {
   activeTitle: string;
   hasSession: boolean;
+  currentSessionId: string | null;
+  sessions: SessionRow[];
   workspace: string | null;
   modelLabel: string | null;
   tokensUsed: number | null;
   onNewSession: () => void;
+  onOpenSession: (row: SessionRow) => void;
   onOpenSettings: () => void;
   onOpenWelcome: () => void;
 }) {
@@ -43,12 +104,33 @@ export function LeftRail({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Only the active session is known to the desktop today: the leader keeps the
-  // full list, but listing it needs a new ACP call. Showing invented history
-  // would be worse than showing one real row.
+  const now = Date.now();
   const normalized = query.trim().toLowerCase();
-  const matches =
-    hasSession && activeTitle.toLowerCase().includes(normalized);
+  // A session created seconds ago may not be in the roster snapshot yet, so the
+  // active one is always rendered even when the leader has not listed it.
+  const roster = [...sessions];
+  if (
+    hasSession &&
+    currentSessionId !== null &&
+    !roster.some((row) => row.sessionId === currentSessionId)
+  ) {
+    roster.unshift({
+      sessionId: currentSessionId,
+      title: activeTitle,
+      cwd: workspace ?? "",
+      activity: "working",
+      lastChangeUnixMs: now,
+      resident: true,
+    });
+  }
+  const visible = roster.filter((row) => {
+    if (normalized.length === 0) {
+      return true;
+    }
+    const haystack = `${row.title ?? ""} ${row.cwd}`.toLowerCase();
+    return haystack.includes(normalized);
+  });
+  const groups = groupRows(visible, now);
 
   return (
     <aside className="left-rail">
@@ -87,22 +169,37 @@ export function LeftRail({
       </div>
 
       <div className="session-list">
-        {matches ? (
-          <div className="session-group">
-            <div className="session-group-label">Current</div>
-            <div className="session-row session-active">
-              <span className="session-dot" />
-              <span className="session-title" title={activeTitle}>
-                {activeTitle}
-              </span>
-              <span className="session-time">now</span>
-            </div>
+        {groups.map((group) => (
+          <div className="session-group" key={group.label}>
+            <div className="session-group-label">{group.label}</div>
+            {group.rows.map((row) => {
+              const active = row.sessionId === currentSessionId;
+              return (
+                <button
+                  type="button"
+                  key={row.sessionId}
+                  className={`session-row${active ? " session-active" : ""}`}
+                  onClick={() => onOpenSession(row)}
+                  title={`${row.title ?? row.sessionId}\n${row.cwd}`}
+                >
+                  <span
+                    className={`session-dot${row.activity === "working" ? " session-dot-busy" : ""}`}
+                  />
+                  <span className="session-title">
+                    {row.title ?? row.sessionId}
+                  </span>
+                  <span className="session-time">
+                    {active ? "now" : ageLabel(row.lastChangeUnixMs, now)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        ) : null}
-        {hasSession && !matches ? (
+        ))}
+        {groups.length === 0 && normalized.length > 0 ? (
           <div className="session-empty">No sessions match “{query}”.</div>
         ) : null}
-        {!hasSession ? (
+        {groups.length === 0 && normalized.length === 0 ? (
           <div className="session-empty">No session yet - start one above.</div>
         ) : null}
       </div>

@@ -1,5 +1,5 @@
 import { EVENT_NAMES } from "./events";
-import type { RequestId } from "./session";
+import type { RequestId, SessionRow } from "./session";
 import type {
   AcpEventName,
   BridgeEvent,
@@ -38,13 +38,34 @@ export interface SettingsSnapshot {
   processCwd?: string;
 }
 
+/** One image pasted into the composer; base64 has no `data:` prefix. */
+export interface PromptImage {
+  mimeType: string;
+  data: string;
+}
+
+/** One row of the composer's `@` reference picker. */
+export interface FileHit {
+  /** Workspace-relative path with forward slashes. */
+  path: string;
+  /** Final component, highlighted by the picker. */
+  name: string;
+}
+
 export interface Bridge {
   newSession(cwd: string): Promise<NewSessionResult>;
+  /** The leader's roster: resident sessions plus recently-touched dormant ones. */
+  listSessions(): Promise<SessionRow[]>;
+  /**
+   * Attach this window to an existing session. The leader replays the
+   * transcript as session updates, so the UI fills in from events.
+   */
+  loadSession(sessionId: string, cwd?: string): Promise<void>;
   /** Switch the session's model; the leader broadcasts it to every client. */
   setModel(sessionId: string, modelId: string): Promise<void>;
   /** Switch the ACP session mode (`default` / `plan` / `ask`). */
   setMode(sessionId: string, modeId: string): Promise<void>;
-  prompt(sessionId: string, text: string): Promise<void>;
+  prompt(sessionId: string, text: string, images?: PromptImage[]): Promise<void>;
   answer(id: RequestId, result: unknown): Promise<void>;
   cancel(sessionId: string): Promise<void>;
   /** Config view for the settings panel; re-read on every open. */
@@ -55,6 +76,10 @@ export interface Bridge {
   pickWorkspace(): Promise<string | null>;
   /** Open config.toml (or $GROK_HOME when it does not exist yet). */
   openConfig(): Promise<void>;
+  /** Restart the ACP connection after the supervisor gave up. */
+  reconnect(): Promise<void>;
+  /** Workspace files matching a fuzzy query, best match first. */
+  searchFiles(query: string): Promise<FileHit[]>;
   /** Custom titlebar controls; a no-op outside the Tauri shell. */
   windowControl(action: WindowControlAction): Promise<void>;
   subscribe(listener: BridgeEventListener): () => void;
@@ -154,6 +179,67 @@ export function normalizeSettings(raw: unknown): SettingsSnapshot {
   };
 }
 
+/** Tolerant reader for `x.ai/sessions/list` rows (camelCase on the wire). */
+export function normalizeSessionRows(raw: unknown): SessionRow[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const rows: SessionRow[] = [];
+  for (const entry of list) {
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const sessionId = readString(entry, "sessionId", "session_id");
+    if (sessionId === undefined) {
+      continue;
+    }
+    rows.push({
+      sessionId,
+      title: readString(entry, "title"),
+      cwd: readString(entry, "cwd") ?? "",
+      activity: readString(entry, "activity"),
+      lastTurnSummary: readString(entry, "lastTurnSummary", "last_turn_summary"),
+      lastChangeUnixMs:
+        typeof entry.lastChangeUnixMs === "number"
+          ? entry.lastChangeUnixMs
+          : typeof entry.last_change_unix_ms === "number"
+            ? (entry.last_change_unix_ms as number)
+            : undefined,
+      modelId: readString(entry, "modelId", "model_id"),
+      resident: entry.resident === true,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Normalise `search_files` output. The command already emits camelCase, but the
+ * picker also runs against hand-written fixtures, so both spellings and a bare
+ * string list are accepted.
+ */
+export function normalizeFileHits(raw: unknown): FileHit[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const hits: FileHit[] = [];
+  for (const entry of list) {
+    if (typeof entry === "string") {
+      const path = entry.replace(/\\/g, "/");
+      hits.push({ path, name: path.split("/").pop() ?? path });
+      continue;
+    }
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const rawPath = readString(entry, "path");
+    if (rawPath === undefined) {
+      continue;
+    }
+    const path = rawPath.replace(/\\/g, "/");
+    hits.push({
+      path,
+      name: readString(entry, "name") ?? path.split("/").pop() ?? path,
+    });
+  }
+  return hits;
+}
+
 function createTauriBridge(): Bridge {
   return {
     async newSession(cwd) {
@@ -164,6 +250,15 @@ function createTauriBridge(): Bridge {
       return {};
     },
 
+    async listSessions() {
+      const raw = await invokeCommand<unknown>("list_sessions");
+      return normalizeSessionRows(raw);
+    },
+
+    async loadSession(sessionId, cwd) {
+      await invokeCommand("load_session", { sessionId, cwd });
+    },
+
     async setModel(sessionId, modelId) {
       await invokeCommand("set_model", { sessionId, modelId });
     },
@@ -172,8 +267,8 @@ function createTauriBridge(): Bridge {
       await invokeCommand("set_mode", { sessionId, modeId });
     },
 
-    async prompt(sessionId, text) {
-      await invokeCommand("prompt", { sessionId, text });
+    async prompt(sessionId, text, images) {
+      await invokeCommand("prompt", { sessionId, text, images: images ?? [] });
     },
 
     async answer(id, result) {
@@ -211,6 +306,18 @@ function createTauriBridge(): Bridge {
 
     async openConfig() {
       await invokeCommand("open_config");
+    },
+
+    async reconnect() {
+      await invokeCommand("reconnect");
+    },
+
+    async searchFiles(query) {
+      const raw = await invokeCommand<unknown>("search_files", {
+        query,
+        limit: 40,
+      });
+      return normalizeFileHits(raw);
     },
 
     subscribe(listener: BridgeEventListener) {

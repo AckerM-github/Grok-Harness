@@ -442,6 +442,7 @@ button {
 
 .session-row {
   position: relative;
+  width: 100%;
   height: 31px;
   display: flex;
   align-items: center;
@@ -450,8 +451,12 @@ button {
   padding: 0 8px 0 9px;
   border: 1px solid transparent;
   border-radius: 6px;
+  background: none;
   color: #9ba2b6;
+  font-family: inherit;
   font-size: 12px;
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
 }
 
@@ -489,6 +494,12 @@ button {
 .session-active .session-dot {
   background: var(--lime);
   box-shadow: 0 0 6px rgba(168, 179, 77, 0.55);
+}
+
+/* A resident session with a turn in flight: the leader reports activity=working. */
+.session-dot-busy {
+  background: var(--accent-hi);
+  box-shadow: 0 0 6px rgba(169, 157, 240, 0.6);
 }
 
 .session-title {
@@ -2694,6 +2705,170 @@ button {
   }
 }
 
+
+
+/* ------------------------------------------------------------------ */
+/* Failure notice                                                      */
+/* ------------------------------------------------------------------ */
+
+.notice-dock {
+  flex: none;
+  width: 100%;
+  max-width: 832px;
+  margin: 0 auto;
+  padding: 0 26px 7px;
+  animation: notice-in 160ms ease;
+}
+
+.notice-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px 9px 11px;
+  border: 1px solid rgba(224, 103, 122, 0.28);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(44, 30, 40, 0.9), rgba(32, 25, 34, 0.9));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.notice-bar--auth {
+  border-color: rgba(169, 157, 240, 0.34);
+  background: linear-gradient(180deg, rgba(38, 34, 58, 0.92), rgba(28, 26, 44, 0.92));
+}
+
+.notice-bar--rate-limit {
+  border-color: rgba(224, 179, 106, 0.32);
+  background: linear-gradient(180deg, rgba(44, 38, 28, 0.92), rgba(33, 30, 24, 0.92));
+}
+
+.notice-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 6px;
+  background: rgba(224, 103, 122, 0.14);
+  color: var(--rose-soft);
+}
+
+.notice-bar--auth .notice-icon {
+  background: var(--accent-dim);
+  color: var(--accent-hi);
+}
+
+.notice-bar--rate-limit .notice-icon {
+  background: rgba(224, 179, 106, 0.14);
+  color: #e0c08a;
+}
+
+.notice-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.notice-text {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.notice-hint {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.notice-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+
+.notice-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #b7bdcd;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.notice-btn:hover {
+  background: rgba(255, 255, 255, 0.075);
+  color: var(--text);
+}
+
+.notice-btn--primary {
+  border-color: rgba(169, 157, 240, 0.4);
+  background: rgba(141, 129, 221, 0.16);
+  color: #d6d0fb;
+}
+
+.notice-btn--primary:hover {
+  background: rgba(141, 129, 221, 0.26);
+}
+
+.notice-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.notice-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.notice-close:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-dock {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .welcome,
   .welcome--launch,
@@ -2709,3 +2884,146 @@ button {
     opacity: 0;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Composer @ file picker                                              */
+/* ------------------------------------------------------------------ */
+
+.composer {
+  position: relative;
+}
+
+.file-picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  max-height: 244px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1b1f2e, #171a27);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.42),
+    0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  animation: palette-in 110ms ease;
+}
+
+.file-picker-empty {
+  margin: 0;
+  padding: 8px 9px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-row svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.file-row--active {
+  background: rgba(153, 140, 255, 0.16);
+  color: var(--text);
+}
+
+.file-row--active svg {
+  color: var(--accent-hi);
+}
+
+.file-row-name {
+  flex: none;
+  max-width: 46%;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-row-dir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Composer image attachments                                          */
+/* ------------------------------------------------------------------ */
+
+.attachment-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+.attachment {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: #0b0d13;
+}
+
+.attachment img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attachment-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: rgba(8, 9, 14, 0.74);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.attachment-remove:hover {
+  color: var(--text);
+  background: rgba(8, 9, 14, 0.92);
+}
+
+.attachment-error {
+  align-self: center;
+  margin: 0;
+  color: var(--rose);
+  font-size: 11px;
+  line-height: 1.4;
+}
+

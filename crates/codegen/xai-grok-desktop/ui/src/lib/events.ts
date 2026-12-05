@@ -6,11 +6,21 @@
  * the mock bridge so the UI can be developed without a Tauri shell.
  */
 
-export type AcpStatus = "connecting" | "ready" | "error" | "disconnected";
+export type AcpStatus =
+  | "connecting"
+  | "ready"
+  | "error"
+  | "disconnected"
+  /** The supervisor lost the leader and is retrying with backoff. */
+  | "reconnecting";
 
 export interface AcpStatusEvent {
   status: AcpStatus;
   detail?: string;
+  /** 1-based retry counter, present on `reconnecting`. */
+  attempt?: number;
+  /** Total retries before the supervisor gives up. */
+  of?: number;
 }
 
 /** One row of the session's model catalogue (ACP `models.availableModels`). */
@@ -50,6 +60,9 @@ export interface AcpSessionEvent {
   models?: AcpModels;
   /** Same rule as `models`: the leader's mode catalogue. */
   modes?: AcpModes;
+  /** True while session/load attaches an existing session: the leader
+   * replays the transcript as ordinary updates right after this event. */
+  replay?: boolean;
 }
 
 export type SessionUpdateKind =
@@ -112,6 +125,21 @@ export interface AcpRequestEvent {
   payload: unknown;
 }
 
+/**
+ * A failure worth acting on, classified by `src/errors.rs`.
+ *
+ * `kind` picks the copy and the buttons; `message` is the raw text for the
+ * details row. `actions` lists what the banner should offer: `retry`,
+ * `open-config` (config.toml) and `copy-login` (the `grok login` command).
+ */
+export interface AcpNoticeEvent {
+  kind: "auth" | "rate-limit" | "leader" | "other" | string;
+  message: string;
+  detail?: string;
+  hint?: string;
+  actions?: string[];
+}
+
 /** Another client answered first; drop the matching permission card. */
 export interface AcpResolvedEvent {
   toolCallId: string;
@@ -123,6 +151,7 @@ export interface AcpEventMap {
   "acp:update": AcpUpdateEvent;
   "acp:request": AcpRequestEvent;
   "acp:resolved": AcpResolvedEvent;
+  "acp:notice": AcpNoticeEvent;
 }
 
 export type AcpEventName = keyof AcpEventMap;
@@ -139,4 +168,5 @@ export const EVENT_NAMES: readonly AcpEventName[] = [
   "acp:update",
   "acp:request",
   "acp:resolved",
+  "acp:notice",
 ];
