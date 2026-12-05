@@ -39,6 +39,12 @@
     "longDescription": "Grok Build 桌面客户端：在本地运行 ACP 会话，提供代码编辑、终端与多会话工作区。Built with Tauri.",
     "category": "DeveloperTool",
     "createUpdaterArtifacts": false,
+    "externalBin": [
+      "bin/grok"
+    ],
+    "resources": {
+      "../../../LICENSE": "LICENSE-grok-build.txt"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

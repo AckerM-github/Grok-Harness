@@ -14,7 +14,7 @@
 | SHA256 | `F4DCB5F1469A31607A1DBEAD2D46E3E7FA355F5DD7FA1D30066DB89E22061F67`（按构建记录，非可复现哈希） |
 | FileVersion / ProductVersion | 0.1.0 |
 | 安装方式 | NSIS，`installMode: currentUser`（装到当前用户目录，无需管理员） |
-| 安装内容 | `grok-desktop.exe`（15,971,328 字节，含嵌入的前端 dist）+ `uninstall.exe`（80,893 字节） |
+| 安装内容 | `grok-desktop.exe`（含嵌入的前端 dist）+ `grok.exe`（sidecar CLI，157,832,704 字节）+ `LICENSE-grok-build.txt` + `uninstall.exe` |
 
 冒烟测试：`setup.exe /S /D=<临时目录>` 静默安装 exit 0，目录内出现上述两个文件；
 `uninstall.exe /S` 静默卸载 exit 0，HKCU 卸载项（`grok-desktop`）被移除、安装目录被清空。
@@ -55,6 +55,11 @@ $env:PROTOC = 'D:\tools\protoc-29.3\bin\protoc.exe'
 $env:HTTP_PROXY = 'http://127.0.0.1:7890'
 $env:HTTPS_PROXY = 'http://127.0.0.1:7890'
 $env:RUSTUP_TOOLCHAIN = 'stable'
+
+# 0) sidecar：把 release 版 CLI 复制成 bundler 认的名字（bin/ 不进版本库）
+#    externalBin 配置的是 "bin/grok"，bundler 会自动追加 -x86_64-pc-windows-msvc 后缀
+New-Item -ItemType Directory -Force -Path crates/codegen/xai-grok-desktop/bin | Out-Null
+Copy-Item target/release/xai-grok-pager.exe crates/codegen/xai-grok-desktop/bin/grok-x86_64-pc-windows-msvc.exe -Force
 
 # 1) 前端：安装依赖并产出 ui/dist（dist 不进版本库，必须每次先构建）
 cd D:/Code/grok-build
@@ -176,6 +181,8 @@ MSI 未做静默安装冒烟（NSIS 已做），发布前如需 MSI 应补一次
 | `bundle.copyright` | Copyright © 2026 xAI | |
 | `bundle.category` | DeveloperTool | |
 | `bundle.createUpdaterArtifacts` | false | 未接入 updater |
+| `bundle.externalBin` | ["bin/grok"] | 把 CLI 作为 sidecar 打进安装包；bundler 从 `bin/grok-<target-triple>.exe` 取文件，安装后重命名为 `grok.exe`，与桌面 exe 同目录（正好命中 `src/leader.rs` 的同目录查找） |
+| `bundle.resources` | ../../../LICENSE → LICENSE-grok-build.txt | Apache-2.0 要求随分发附带许可证文本；安装到与 exe 同目录 |
 | `bundle.windows.webviewInstallMode` | downloadBootstrapper + silent | 见第 8 节 |
 | `bundle.windows.nsis.installMode` | currentUser | 当前用户安装，无需管理员 |
 
@@ -224,11 +231,10 @@ cd D:/Code/grok-build/crates/codegen/xai-grok-desktop
 - 开发模式用 `build.devUrl`（http://localhost:5173）：`pnpm --dir ui dev` 起 Vite，
   再跑 debug 版 `grok-desktop.exe`，此时从 Vite dev server 加载，不走 dist。
 
-## 7. 不带 grok sidecar 时的运行时依赖
+## 7. grok CLI 的运行时解析顺序（sidecar 已捆绑）
 
-安装包**只包含 `grok-desktop.exe` + `uninstall.exe`**，没有捆绑 grok CLI
-（配置里没有 `bundle.externalBin`）。桌面端是 ACP 客户端，运行时必须能拉起 CLI 的
-`grok agent leader`，查找顺序（`src/leader.rs`）：
+安装包现在**捆绑了 `grok.exe`（sidecar）**，装完即用，不要求目标机预装 CLI。
+桌面端是 ACP 客户端，运行时必须能拉起 CLI 的 `grok agent leader`，查找顺序（`src/leader.rs`）：
 
 1. 环境变量 `GROK_DESKTOP_GROK_BIN`（完整 exe 路径）；
 2. 当前 exe 自身名为 `grok`；
@@ -243,10 +249,18 @@ could not find the grok CLI (checked GROK_DESKTOP_GROK_BIN, the directory of the
 <GROK_HOME>\bin and PATH); set GROK_DESKTOP_GROK_BIN to the grok executable
 ```
 
-所以给最终用户分发安装包时，前置条件是机器上已装 grok CLI（托管安装示例：
-`%USERPROFILE%\.grok\bin\grok.exe` 在 PATH 或同目录），或用
-`GROK_DESKTOP_GROK_BIN` 指定。后续若要「装完即用」，可把 CLI 作为 Tauri sidecar
-（`bundle.externalBin`）打进安装包，属于待办。
+因为 sidecar 装在与 `grok-desktop.exe` 同目录且名为 `grok.exe`，第 3 条直接命中，
+所以默认情况下不需要任何环境变量。`GROK_DESKTOP_GROK_BIN` 仍可覆盖（开发时指向
+`target\debug\xai-grok-pager.exe`）。
+
+sidecar 的代价：
+
+- 安装包体积从约 3.9 MiB 涨到约 55–60 MiB（LZMA 压缩后），安装目录多 ~150 MiB；
+- CLI 版本随安装包冻结，升级桌面端 = 升级 CLI；将来接自动更新时要一起更新；
+- CLI 是 Apache-2.0，必须随包分发 LICENSE（已通过 `bundle.resources` 放同目录）。
+
+开发调试仍建议用 `GROK_DESKTOP_GROK_BIN` 指向 `target\debug\xai-grok-pager.exe`，
+避免每次改 Rust 都要重新复制 sidecar 并重打安装包。
 
 ## 8. WebView2 运行时要求
 
@@ -300,7 +314,8 @@ Start-Process -FilePath "$dir\uninstall.exe" -ArgumentList '/S' -Wait
 | `Couldn't recognize the current folder as a Tauri project` | 在 `ui/` 里跑了 CLI；cd 到 `crates/codegen/xai-grok-desktop` 再跑 `node ui/node_modules/@tauri-apps/cli/tauri.js bundle` |
 | NSIS 下载失败 / 卡住 | 首次 bundle 需取 GitHub release；设置 `HTTP_PROXY/HTTPS_PROXY` 后重试，缓存目录 `%LOCALAPPDATA%\tauri` |
 | 安装后双击无反应/白屏 | 目标机缺 WebView2 运行时，或 exe 被 SmartScreen 拦；先确认 WebView2 版本 |
-| 应用启动报找不到 grok CLI | 设置 `GROK_DESKTOP_GROK_BIN` 或把 grok 放到 PATH / exe 同目录（第 7 节） |
+| 应用启动报找不到 grok CLI | 安装包应自带同目录 `grok.exe`；若手工解压 zip，确认 `grok.exe` 与 `grok-desktop.exe` 同级，或用 `GROK_DESKTOP_GROK_BIN`（第 7 节） |
+| `tauri bundle` 报 external binary not found | 没复制 sidecar：确认 `crates/codegen/xai-grok-desktop/bin/grok-x86_64-pc-windows-msvc.exe` 存在（第 3 节第 0 步） |
 | UI 还是旧界面 | 只重打了 bundle 没重编 exe；dist 在编译期嵌入，必须重新 cargo build release |
 | MSI 构建失败 / WiX 下载超时 | 首次 MSI 需从 GitHub 下载 WiX 3.14.1；设置 `HTTP_PROXY/HTTPS_PROXY` 后重试，缓存目录 `%LOCALAPPDATA%\tauri` |
 | `Blocking waiting for file lock on build directory` | 有别的 cargo 构建（如 debug）占着 target 锁，等它结束即可，不要 kill 别人的进程 |
