@@ -1121,7 +1121,8 @@ export type SessionAction =
   | { type: "notice"; notice: SessionNotice }
   | { type: "notice-dismissed" }
   | { type: "notice-retrying" }
-  | { type: "reset"; title?: string };
+  | { type: "reset"; title?: string }
+  | { type: "session-opened"; sessionId: string; title: string };
 
 export function sessionReducer(
   state: SessionState,
@@ -1138,6 +1139,16 @@ export function sessionReducer(
         connectionDetail: state.connectionDetail,
         sessions: state.sessions,
       };
+
+    case "session-opened":
+      // The load's own events can race an older replay; the roster title is
+      // the only authoritative name until the leader sends session_info_update.
+      if (state.sessionId !== action.sessionId) {
+        return state;
+      }
+      return state.title === action.title
+        ? state
+        : { ...state, title: action.title };
 
     case "sessions":
       return { ...state, sessions: action.rows };
@@ -1306,9 +1317,18 @@ export function sessionReducer(
           const cwd = event.payload.cwd ?? state.cwd;
           if (event.payload.sessionId === state.sessionId) {
             // A replay after a page reload re-sends the cached payload; keep
-            // whatever the live updates already moved forward.
+            // whatever the live updates already moved forward. The title is
+            // the exception: a replay does not resend session_info_update, so
+            // the roster entry fills the gap left by the fresh page.
+            const row = state.sessions.find(
+              (item) => item.sessionId === event.payload.sessionId,
+            );
             return {
               ...state,
+              title:
+                state.title === "New session" && row?.title
+                  ? row.title
+                  : state.title,
               sessions: state.sessions,
               models: parsed === null ? state.models : parsed.models,
               currentModelId:

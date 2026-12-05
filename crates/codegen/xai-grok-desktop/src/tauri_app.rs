@@ -458,6 +458,7 @@ fn acp_error(app: &AppHandle, what: &str, error: anyhow::Error) -> String {
 /// Re-emit the current connection/session state, used after a page load.
 fn replay_state(app: &AppHandle) {
     emit_snapshot(app);
+    replay_transcript(app);
     for delay in STATUS_REPLAY_DELAYS {
         let app = app.clone();
         std::thread::spawn(move || {
@@ -465,6 +466,45 @@ fn replay_state(app: &AppHandle) {
             emit_snapshot(&app);
         });
     }
+}
+
+/// Re-attach to the session that was open before the page reloaded.
+///
+/// The snapshot only carries the session id: the transcript lives in the
+/// leader, so a fresh webview would otherwise show an empty thread for a
+/// session that is still attached. `session/load` replays it, and the call is
+/// idempotent when the client is already attached.
+///
+/// The call is delayed past the first snapshot re-emit: notifications that
+/// arrive before the fresh webview has subscribed to `acp:update` are simply
+/// dropped, which would leave the thread empty.
+fn replay_transcript(app: &AppHandle) {
+    let target = {
+        let state = app.state::<AppState>();
+        let slot = match state.session() {
+            Ok(slot) => slot,
+            Err(_) => return,
+        };
+        slot.session_id
+            .clone()
+            .zip(slot.cwd.clone())
+            .map(|(session_id, cwd)| (session_id, cwd))
+    };
+    let Some((session_id, cwd)) = target else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        let client = match state.client().await {
+            Ok(client) => client,
+            Err(_) => return,
+        };
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        if let Err(error) = client.load_session(&cwd, &session_id).await {
+            tracing::warn!(%error, session_id, "failed to replay the session transcript");
+        }
+    });
 }
 
 fn emit_snapshot(app: &AppHandle) {

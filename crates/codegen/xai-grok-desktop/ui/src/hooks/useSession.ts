@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { getBridge } from "../lib/bridge";
 import type { PromptImage } from "../lib/bridge";
 import {
@@ -21,13 +21,16 @@ import type {
  */
 const PERMISSION_CONFIRM_TIMEOUT_MS = 8000;
 
+/** Reopen whatever session the window was last attached to. */
+const LAST_SESSION_STORAGE_KEY = "grok.desktop.lastSessionId";
+
 export interface SessionController {
   state: SessionState;
   newSession: (cwd: string) => Promise<void>;
   /** Re-read the leader's roster (left rail). */
   refreshSessions: () => Promise<void>;
   /** Attach this window to an existing session; the leader replays history. */
-  openSession: (row: SessionRow) => Promise<void>;
+  openSession: (row: SessionRow) => Promise<boolean>;
   sendPrompt: (text: string, images?: PromptImage[]) => Promise<void>;
   /** Switch the session's model; followers pick it up via `model_changed`. */
   setModel: (modelId: string) => Promise<void>;
@@ -102,10 +105,25 @@ export function useSession(): SessionController {
     [bridge],
   );
 
+  // One restore attempt per window: a remembered session that is no longer in
+  // the roster is simply forgotten, and a later "New session" wins.
+  const restoredRef = useRef(false);
+
+  useEffect(() => {
+    if (state.sessionId === null) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(LAST_SESSION_STORAGE_KEY, state.sessionId);
+    } catch {
+      // Private mode or a full quota; remembering is a nicety, not a feature.
+    }
+  }, [state.sessionId]);
+
   const openSession = useCallback(
-    async (row: SessionRow) => {
+    async (row: SessionRow): Promise<boolean> => {
       if (row.sessionId === state.sessionId) {
-        return;
+        return true;
       }
       // Announce the switch immediately; `load_session` replays the transcript
       // before it returns, and those updates must land on the new session. The
@@ -116,10 +134,54 @@ export function useSession(): SessionController {
         await bridge.loadSession(row.sessionId, row.cwd || undefined);
       } catch (error) {
         console.warn("[bridge] load_session failed", error);
+        return false;
       }
+      dispatch({
+        type: "session-opened",
+        sessionId: row.sessionId,
+        title: row.title ?? "New session",
+      });
+      return true;
     },
     [bridge, state.sessionId],
   );
+
+  useEffect(() => {
+    if (
+      restoredRef.current ||
+      state.connection !== "ready" ||
+      state.sessionId !== null ||
+      state.sessions.length === 0
+    ) {
+      return;
+    }
+    restoredRef.current = true;
+    let remembered: string | null = null;
+    try {
+      remembered = window.localStorage.getItem(LAST_SESSION_STORAGE_KEY);
+    } catch {
+      remembered = null;
+    }
+    if (remembered === null) {
+      return;
+    }
+    const row = state.sessions.find((item) => item.sessionId === remembered);
+    if (row === undefined) {
+      try {
+        window.localStorage.removeItem(LAST_SESSION_STORAGE_KEY);
+      } catch {
+        // Ignore: the next launch will try once more.
+      }
+      return;
+    }
+    void openSession(row).then((ok) => {
+      // A leader that is still tearing down the previous client can refuse the
+      // load; keep the attempt armed so the next roster refresh retries.
+      if (!ok) {
+        restoredRef.current = false;
+      }
+    });
+  }, [state.connection, state.sessionId, state.sessions, openSession]);
 
   const dismissNotice = useCallback(() => {
     dispatch({ type: "notice-dismissed" });
