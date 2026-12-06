@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useI18n } from "../hooks/useI18n";
 import type { ToolBlock } from "../lib/session";
 import { diffFileFromTool } from "../lib/diffs";
 import { formatDuration } from "../lib/format";
@@ -35,6 +36,7 @@ function outputClass(line: string): string {
 }
 
 export function ToolCard({ block }: { block: ToolBlock }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const running = block.status === "in_progress" || block.status === "pending";
   const failed = block.status === "failed";
@@ -58,9 +60,9 @@ export function ToolCard({ block }: { block: ToolBlock }) {
             type="button"
             className="tool-diff-toggle"
             onClick={() => setExpanded(true)}
-            title="Open the full diff"
+            title={t("tool.openDiff")}
           >
-            expand
+            {t("tool.expand")}
           </button>
         ) : null}
         {hasStats ? (
@@ -74,7 +76,7 @@ export function ToolCard({ block }: { block: ToolBlock }) {
           </span>
         ) : null}
         {running ? (
-          <span className="spinner" aria-label="running" />
+          <span className="spinner" aria-label={t("tool.running")} />
         ) : null}
         {failed ? <span className="tool-failed-dot" /> : null}
         {!running && duration !== undefined ? (
@@ -127,7 +129,7 @@ export function ToolCard({ block }: { block: ToolBlock }) {
       {block.toolKind === "edit" && block.diff.length === 0 ? (
         <div className="tool-body tool-empty">
           <ChevronRight size={11} />
-          <span>{block.filePath ?? "No diff payload in this update"}</span>
+          <span>{block.filePath ?? t("tool.noDiff")}</span>
         </div>
       ) : null}
 

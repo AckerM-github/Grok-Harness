@@ -7,6 +7,7 @@ import {
   Sparkles,
   Stop,
 } from "./Icons";
+import { useI18n } from "../hooks/useI18n";
 import type { CommandOption, ModeOption } from "../lib/session";
 
 /**
@@ -56,6 +57,7 @@ export function CommandPalette({
   onStop: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,8 +79,8 @@ export function CommandPalette({
       {
         id: "action:new-session",
         group: "actions",
-        label: "New session",
-        detail: "Start a fresh ACP session in the current workspace",
+        label: t("palette.newSession"),
+        detail: t("palette.newSessionDetail"),
         hint: "Enter",
         icon: "action",
         run: onNewSession,
@@ -86,8 +88,8 @@ export function CommandPalette({
       {
         id: "action:settings",
         group: "actions",
-        label: "Settings",
-        detail: "Workspace, models and config.toml",
+        label: t("palette.settings"),
+        detail: t("palette.settingsDetail"),
         hint: "Ctrl ,",
         icon: "action",
         run: onOpenSettings,
@@ -97,8 +99,8 @@ export function CommandPalette({
       actions.push({
         id: "action:stop",
         group: "actions",
-        label: "Stop the running turn",
-        detail: "Send session/cancel",
+        label: t("palette.stop"),
+        detail: t("palette.stopDetail"),
         hint: "Esc",
         icon: "action",
         run: onStop,
@@ -110,8 +112,8 @@ export function CommandPalette({
       label: mode.label,
       detail:
         mode.description ??
-        (mode.modeId === currentModeId ? "current session mode" : undefined),
-      hint: mode.modeId === currentModeId ? "current" : undefined,
+        (mode.modeId === currentModeId ? t("palette.currentMode") : undefined),
+      hint: mode.modeId === currentModeId ? t("palette.current") : undefined,
       icon: "mode" as const,
       run: () => onSelectMode(mode.modeId),
     }));
@@ -130,6 +132,7 @@ export function CommandPalette({
     modes,
     currentModeId,
     running,
+    t,
     onRunCommand,
     onSelectMode,
     onNewSession,
@@ -170,9 +173,9 @@ export function CommandPalette({
   }
 
   const groups: Array<{ key: PaletteItem["group"]; title: string }> = [
-    { key: "commands", title: "COMMANDS" },
-    { key: "modes", title: "SESSION MODE" },
-    { key: "actions", title: "ACTIONS" },
+    { key: "commands", title: t("palette.commands") },
+    { key: "modes", title: t("palette.modes") },
+    { key: "actions", title: t("palette.actions") },
   ];
 
   let rowIndex = -1;
@@ -190,7 +193,7 @@ export function CommandPalette({
         className="palette"
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label={t("palette.aria")}
       >
         <div className="palette-search">
           <Search size={13} />
@@ -201,10 +204,10 @@ export function CommandPalette({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={
               hasSession
-                ? "Search commands, modes and actions…"
-                : "Start a session to load slash commands…"
+                ? t("palette.searchPlaceholder")
+                : t("palette.searchPlaceholderNoSession")
             }
-            aria-label="Search commands"
+            aria-label={t("palette.search")}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();
@@ -242,7 +245,7 @@ export function CommandPalette({
 
         <div className="palette-list" ref={listRef} role="listbox">
           {visible.length === 0 ? (
-            <p className="palette-empty">No matching command.</p>
+            <p className="palette-empty">{t("palette.empty")}</p>
           ) : (
             groups.map((group) => {
               const rows = visible.filter((item) => item.group === group.key);
@@ -276,9 +279,9 @@ export function CommandPalette({
                             <Sparkles size={11} />
                           ) : item.icon === "mode" ? (
                             <ListChecks size={11} />
-                          ) : item.label === "New session" ? (
+                          ) : item.id === "action:new-session" ? (
                             <Plus size={11} />
-                          ) : item.label === "Settings" ? (
+                          ) : item.id === "action:settings" ? (
                             <SettingsIcon size={11} />
                           ) : (
                             <Stop size={11} />
@@ -303,9 +306,9 @@ export function CommandPalette({
         </div>
 
         <div className="palette-footer">
-          <span>Up / Down 导航</span>
-          <span>Enter 执行</span>
-          <span>Esc 关闭</span>
+          <span>{t("palette.footerNav")}</span>
+          <span>{t("palette.footerRun")}</span>
+          <span>{t("palette.footerClose")}</span>
           <span className="palette-footer-brand">Ctrl K</span>
         </div>
       </div>

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "../hooks/useI18n";
 import type { DiffFile } from "../lib/diffs";
+import type { MessageKey } from "../lib/i18n";
 import { FileIcon, X } from "./Icons";
 import "../styles/diff-panel.css";
 
-const STATUS_LABEL: Record<DiffFile["status"], string> = {
-  added: "added",
-  modified: "modified",
-  deleted: "deleted",
+const STATUS_LABEL: Record<DiffFile["status"], MessageKey> = {
+  added: "diff.added",
+  modified: "diff.modified",
+  deleted: "diff.deleted",
 };
 
 function clampIndex(index: number, length: number): number {
@@ -37,6 +39,7 @@ export function DiffPanel({
   initialIndex?: number;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [index, setIndex] = useState(() =>
     clampIndex(initialIndex, files.length),
   );
@@ -113,7 +116,7 @@ export function DiffPanel({
         className="diff-panel"
         role="dialog"
         aria-modal="true"
-        aria-label={"Diff for " + file.path}
+        aria-label={t("diff.aria", { path: file.path })}
         tabIndex={-1}
         ref={panelRef}
       >
@@ -124,7 +127,7 @@ export function DiffPanel({
               {file.path}
             </span>
             <span className={"diff-badge diff-badge-" + file.status}>
-              {STATUS_LABEL[file.status]}
+              {t(STATUS_LABEL[file.status])}
             </span>
             <span className="diff-stats">
               {file.added > 0 ? (
@@ -144,8 +147,8 @@ export function DiffPanel({
               className="diff-nav"
               onClick={() => go(-1)}
               disabled={files.length < 2}
-              title="Previous file (k)"
-              aria-label="Previous file"
+              title={t("diff.prev")}
+              aria-label={t("diff.prev")}
             >
               ↑
             </button>
@@ -154,8 +157,8 @@ export function DiffPanel({
               className="diff-nav"
               onClick={() => go(1)}
               disabled={files.length < 2}
-              title="Next file (j)"
-              aria-label="Next file"
+              title={t("diff.next")}
+              aria-label={t("diff.next")}
             >
               ↓
             </button>
@@ -163,8 +166,8 @@ export function DiffPanel({
               type="button"
               className="diff-close"
               onClick={onClose}
-              title="Close (Esc)"
-              aria-label="Close diff"
+              title={t("diff.close")}
+              aria-label={t("diff.closeAria")}
             >
               <X size={13} />
             </button>
@@ -174,9 +177,7 @@ export function DiffPanel({
         <div className="diff-body" ref={bodyRef}>
           {empty ? (
             <div className="diff-empty">
-              {file.missing
-                ? "No diff payload was captured for this file. The session reported it as changed, but the tool update that touched it carried no diff lines."
-                : "This diff is empty."}
+              {file.missing ? t("diff.missing") : t("diff.empty")}
             </div>
           ) : (
             <div className="diff-lines">
@@ -207,11 +208,9 @@ export function DiffPanel({
 
         <footer className="diff-foot">
           <span>
-            {files.length > 1
-              ? "j / k or ↑ / ↓ switch files · Esc closes"
-              : "Esc closes"}
+            {files.length > 1 ? t("diff.footerMulti") : t("diff.footerSingle")}
           </span>
-          <span>{empty ? "no payload" : hunks + (hunks === 1 ? " hunk" : " hunks")}</span>
+          <span>{empty ? t("diff.noPayload") : t("diff.hunks", { count: hunks })}</span>
         </footer>
       </div>
     </div>,

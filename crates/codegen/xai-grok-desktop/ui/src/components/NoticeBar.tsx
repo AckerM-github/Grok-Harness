@@ -1,3 +1,5 @@
+import { useI18n } from "../hooks/useI18n";
+import type { MessageKey } from "../lib/i18n";
 import type { SessionNotice } from "../lib/session";
 import { Alert, X } from "./Icons";
 
@@ -8,17 +10,17 @@ import { Alert, X } from "./Icons";
  * offered actions with it, so this component never guesses what to render: it
  * shows the copy for the kind and the buttons the payload asked for.
  */
-const KIND_TITLE: Record<string, string> = {
-  auth: "Sign-in required",
-  "rate-limit": "Rate limited",
-  leader: "Leader offline",
-  other: "Request failed",
+const KIND_TITLE: Record<string, MessageKey> = {
+  auth: "notice.auth",
+  "rate-limit": "notice.rateLimit",
+  leader: "notice.leader",
+  other: "notice.other",
 };
 
-const ACTION_LABEL: Record<string, string> = {
-  retry: "Retry",
-  "open-config": "Open config.toml",
-  "copy-login": "Copy login command",
+const ACTION_LABEL: Record<string, MessageKey> = {
+  retry: "notice.retry",
+  "open-config": "notice.openConfig",
+  "copy-login": "notice.copyLogin",
 };
 
 export interface NoticeBarProps {
@@ -28,7 +30,8 @@ export interface NoticeBarProps {
 }
 
 export function NoticeBar({ notice, onAction, onDismiss }: NoticeBarProps) {
-  const title = KIND_TITLE[notice.kind] ?? KIND_TITLE.other;
+  const { t } = useI18n();
+  const title = t(KIND_TITLE[notice.kind] ?? "notice.other");
   const actions = notice.actions.length > 0 ? notice.actions : ["retry"];
 
   return (
@@ -53,14 +56,16 @@ export function NoticeBar({ notice, onAction, onDismiss }: NoticeBarProps) {
             onClick={() => onAction(action)}
           >
             {notice.retrying === true && action === "retry"
-              ? "Retrying..."
-              : (ACTION_LABEL[action] ?? action)}
+              ? t("notice.retrying")
+              : ACTION_LABEL[action] !== undefined
+                ? t(ACTION_LABEL[action])
+                : action}
           </button>
         ))}
         <button
           type="button"
           className="notice-close"
-          aria-label="Dismiss"
+          aria-label={t("notice.dismiss")}
           onClick={onDismiss}
         >
           <X size={13} />

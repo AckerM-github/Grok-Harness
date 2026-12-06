@@ -8,6 +8,7 @@ import {
   Sparkles,
   X,
 } from "./Icons";
+import { useI18n } from "../hooks/useI18n";
 import { getBridge } from "../lib/bridge";
 import type { FileHit, PromptImage } from "../lib/bridge";
 import type {
@@ -80,6 +81,7 @@ function ModelPicker({
   currentModelId: string | null;
   onSelect: (modelId: string) => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
 
@@ -113,7 +115,7 @@ function ModelPicker({
     (currentModelId === null
       ? undefined
       : { modelId: currentModelId, label: currentModelId });
-  const label = current?.label ?? "model";
+  const label = current?.label ?? t("composer.modelFallback");
 
   return (
     <span className="model-picker" ref={rootRef}>
@@ -123,14 +125,14 @@ function ModelPicker({
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Switch model"
+        title={t("composer.switchModel")}
         disabled={models.length === 0}
       >
         <Sparkles size={10} />
         {label}
       </button>
       {open && models.length > 0 ? (
-        <div className="model-menu" role="listbox" aria-label="Models">
+        <div className="model-menu" role="listbox" aria-label={t("composer.models")}>
           {models.map((model) => {
             const selected = model.modelId === currentModelId;
             return (
@@ -200,8 +202,9 @@ function ModePicker({
     };
   }, [open]);
 
+  const { t } = useI18n();
   const current = modes.find((mode) => mode.modeId === currentModeId);
-  const label = current?.label ?? (currentModeId ?? "mode");
+  const label = current?.label ?? (currentModeId ?? t("composer.sessionModeList"));
   const selected = currentModeId === "plan" || currentModeId === "ask";
 
   return (
@@ -217,14 +220,14 @@ function ModePicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-pressed={selected}
-        title="Session mode (Ctrl Shift P)"
+        title={t("composer.sessionMode")}
         disabled={modes.length === 0}
       >
         <ListChecks size={10} />
         {label}
       </button>
       {open && modes.length > 0 ? (
-        <div className="model-menu" role="listbox" aria-label="Session mode">
+        <div className="model-menu" role="listbox" aria-label={t("composer.sessionModeList")}>
           {modes.map((mode) => {
             const active = mode.modeId === currentModeId;
             return (
@@ -296,12 +299,13 @@ function EffortPicker({
     };
   }, [open]);
 
+  const { t } = useI18n();
   if (efforts.length === 0) {
     return null;
   }
 
   const current = efforts.find((effort) => effort.value === currentEffort);
-  const label = current?.label ?? (currentEffort ?? "effort");
+  const label = current?.label ?? (currentEffort ?? t("composer.effort"));
 
   return (
     <span className="model-picker" ref={rootRef}>
@@ -311,13 +315,13 @@ function EffortPicker({
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title="Reasoning effort"
+        title={t("composer.effort")}
       >
         <Gauge size={10} />
         {label}
       </button>
       {open ? (
-        <div className="model-menu" role="listbox" aria-label="Reasoning effort">
+        <div className="model-menu" role="listbox" aria-label={t("composer.effort")}>
           {efforts.map((effort) => {
             const active = effort.value === currentEffort;
             return (
@@ -376,6 +380,7 @@ export function Composer({
   onSelectEffort?: (value: string) => void;
   commands?: CommandOption[];
 }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -473,7 +478,7 @@ export function Composer({
         continue;
       }
       if (file.size > MAX_IMAGE_BYTES) {
-        setAttachError("Images larger than 8 MB are not attached.");
+        setAttachError(t("composer.imageTooLarge"));
         continue;
       }
       try {
@@ -491,7 +496,7 @@ export function Composer({
         };
         setAttachments((current) => [...current, image]);
       } catch {
-        setAttachError("That image could not be read.");
+        setAttachError(t("composer.imageUnreadable"));
       }
     }
   };
@@ -575,7 +580,7 @@ export function Composer({
                 <button
                   type="button"
                   className="attachment-remove"
-                  aria-label={"Remove " + attachment.name}
+                  aria-label={t("composer.removeImage", { name: attachment.name })}
                   onClick={() =>
                     setAttachments((current) =>
                       current.filter((item) => item.id !== attachment.id),
@@ -682,15 +687,15 @@ export function Composer({
             event.preventDefault();
             void addImages(files);
           }}
-          placeholder="继续输入，用 @ 引用文件，或粘贴图片…"
+          placeholder={t("composer.placeholder")}
           rows={1}
-          aria-label="Message"
+          aria-label={t("composer.message")}
         />
 
         {showSlash ? (
-          <div className="file-picker" role="listbox" aria-label="Slash commands">
+          <div className="file-picker" role="listbox" aria-label={t("composer.slashCommands")}>
             {slashMatches.length === 0 ? (
-              <p className="file-picker-empty">No matching command.</p>
+              <p className="file-picker-empty">{t("composer.noMatchingCommand")}</p>
             ) : (
               slashMatches.map((command, index) => (
                 <button
@@ -716,10 +721,10 @@ export function Composer({
         ) : null}
 
         {picker !== null ? (
-          <div className="file-picker" role="listbox" aria-label="Workspace files">
+          <div className="file-picker" role="listbox" aria-label={t("composer.workspaceFiles")}>
             {hits.length === 0 ? (
               <p className="file-picker-empty">
-                {searching ? "Searching…" : "No matching file."}
+                {searching ? t("composer.searching") : t("composer.noMatchingFile")}
               </p>
             ) : (
               hits.map((hit, index) => (
@@ -757,7 +762,7 @@ export function Composer({
           />
           <button type="button" className="chip chip-button" onClick={insertAt}>
             <AtSign size={10} />
-            files
+            {t("composer.files")}
           </button>
           <ModePicker
             modes={modes}
@@ -769,16 +774,14 @@ export function Composer({
             className="send-button"
             onClick={send}
             disabled={text.trim().length === 0 && attachments.length === 0}
-            aria-label="Send message"
-            title="Send · Enter"
+            aria-label={t("composer.send")}
+            title={t("composer.sendTitle")}
           >
             <ArrowUp size={14} />
           </button>
         </div>
       </div>
-      <div className="composer-hint">
-        Enter 发送 · Shift+Enter 换行 · Ctrl K 命令面板 · Ctrl Shift P 会话模式
-      </div>
+      <div className="composer-hint">{t("composer.hint")}</div>
     </div>
   );
 }

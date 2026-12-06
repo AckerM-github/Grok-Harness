@@ -3,6 +3,7 @@ import type { AcpStatus } from "../lib/events";
 import type { ChangedFile } from "../lib/session";
 import { fileTotals } from "../lib/session";
 import { formatElapsed } from "../lib/format";
+import { useI18n } from "../hooks/useI18n";
 import { Branch, Stop } from "./Icons";
 
 export function ConversationHeader({
@@ -24,6 +25,7 @@ export function ConversationHeader({
   attempt?: number;
   onStop: () => void;
 }) {
+  const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const waiting = pendingPermissions > 0;
 
@@ -39,34 +41,42 @@ export function ConversationHeader({
   const totals = fileTotals(changedFiles);
   const failed = connection === "error" || connection === "disconnected";
   let pillClass = "status-idle";
-  let pillText = "Ready";
+  // Machine-readable twin of the pill label: the e2e harness asserts on this,
+  // so translating the header cannot break the tests.
+  let pillStatus = "idle";
+  let pillText = t("header.ready");
   let showStop = running || waiting;
 
   if (failed) {
     pillClass = "status-error";
-    pillText = connection === "error" ? "Connection error" : "Disconnected";
+    pillStatus = "error";
+    pillText = connection === "error" ? t("header.connectionError") : t("header.disconnected");
     showStop = false;
   } else if (connection === "connecting") {
     pillClass = "status-connecting";
-    pillText = "Connecting…";
+    pillStatus = "connecting";
+    pillText = t("header.connecting");
     showStop = false;
   } else if (connection === "reconnecting") {
+    pillStatus = "reconnecting";
     // The supervisor retries a few times; say which attempt it is on so the
     // pill does not look stuck while the leader restarts.
     pillClass = "status-connecting";
     pillText =
       attempt !== undefined && attempt > 0
-        ? "Reconnecting · attempt " + attempt
-        : "Reconnecting…";
+        ? t("header.reconnectingAttempt", { n: attempt })
+        : t("header.reconnecting");
     showStop = false;
   } else if (waiting) {
     pillClass = "status-waiting";
+    pillStatus = "waiting";
     const elapsed =
       waitingSince !== undefined ? formatElapsed(now - waitingSince) : "00:00";
-    pillText = "Waiting for approval · " + elapsed;
+    pillText = t("header.waiting", { elapsed });
   } else if (running) {
     pillClass = "status-running";
-    pillText = "Running";
+    pillStatus = "running";
+    pillText = t("header.running");
   }
 
   return (
@@ -81,7 +91,7 @@ export function ConversationHeader({
             main
           </span>
           <span className="meta-sep">·</span>
-          <span>{totals.files} files</span>
+          <span>{t("header.files", { count: totals.files })}</span>
           <span className="meta-sep">·</span>
           <span className="meta-add">+{totals.added}</span>
           <span className="meta-del">−{totals.removed}</span>
@@ -89,7 +99,7 @@ export function ConversationHeader({
       </div>
 
       <div className="conversation-actions">
-        <span className={"status-pill " + pillClass}>
+        <span className={"status-pill " + pillClass} data-status={pillStatus}>
           <span className="status-dot" />
           {pillText}
         </span>
@@ -98,10 +108,10 @@ export function ConversationHeader({
             type="button"
             className="stop-button"
             onClick={onStop}
-            title="Stop this turn"
+            title={t("header.stopTitle")}
           >
             <Stop size={9} />
-            Stop
+            {t("header.stop")}
           </button>
         ) : null}
       </div>

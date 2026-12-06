@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useI18n } from "../hooks/useI18n";
 import type { ChangedFile, PlanItem, ThreadItem } from "../lib/session";
 import { fileTotals, latestCommandRun, planProgress } from "../lib/session";
 import { collectDiffFiles } from "../lib/diffs";
@@ -10,6 +11,7 @@ import { Check, FileIcon } from "./Icons";
 type TerminalTab = "agent" | "shell";
 
 function PlanRow({ item }: { item: PlanItem }) {
+  const { t } = useI18n();
   return (
     <div className={"plan-row plan-" + item.status}>
       {item.status === "completed" ? (
@@ -18,7 +20,7 @@ function PlanRow({ item }: { item: PlanItem }) {
         </span>
       ) : null}
       {item.status === "in_progress" ? (
-        <span className="plan-spinner" aria-label="in progress" />
+        <span className="plan-spinner" aria-label={t("inspector.inProgress")} />
       ) : null}
       {item.status === "pending" ? <span className="plan-circle" /> : null}
       <span className="plan-text">{item.content}</span>
@@ -39,6 +41,7 @@ export function Inspector({
   items: ThreadItem[];
   workspace: string | null;
 }) {
+  const { t } = useI18n();
   const progress = planProgress(plan);
   const run = latestCommandRun(items);
   const totals = fileTotals(changedFiles);
@@ -75,7 +78,7 @@ export function Inspector({
       <aside className="inspector">
       <section className="inspector-section">
         <div className="inspector-head">
-          <span className="inspector-label">PLAN</span>
+          <span className="inspector-label">{t("inspector.plan")}</span>
           <span className="inspector-count">
             {progress.done} / {progress.total}
           </span>
@@ -86,14 +89,14 @@ export function Inspector({
               <PlanRow item={item} key={item.content + index} />
             ))
           ) : (
-            <div className="inspector-empty">No plan yet.</div>
+            <div className="inspector-empty">{t("inspector.emptyPlan")}</div>
           )}
         </div>
       </section>
 
       <section className="inspector-section">
         <div className="inspector-head">
-          <span className="inspector-label">CHANGED FILES</span>
+          <span className="inspector-label">{t("inspector.changedFiles")}</span>
           <span className="inspector-count">{totals.files}</span>
         </div>
         <div className="ratio-bar" aria-hidden="true">
@@ -107,7 +110,7 @@ export function Inspector({
                 type="button"
                 className="changed-row changed-row-button"
                 key={file.path}
-                title={"Open diff: " + file.path}
+                title={t("inspector.openDiff", { path: file.path })}
                 onClick={() => openDiff(file.path)}
               >
                 <FileIcon size={11} />
@@ -125,33 +128,33 @@ export function Inspector({
               </button>
             ))
           ) : (
-            <div className="inspector-empty">No files changed yet.</div>
+            <div className="inspector-empty">{t("inspector.emptyFiles")}</div>
           )}
         </div>
       </section>
 
       <section className="inspector-section">
         <div className="inspector-head">
-          <span className="inspector-label">TOKENS</span>
+          <span className="inspector-label">{t("inspector.tokens")}</span>
           <span className="inspector-count">
             {tokensUsed === null ? "-" : formatTokens(tokensUsed)}
           </span>
         </div>
         <div className="context-line">
           <span className="context-used">
-            {tokensUsed === null ? "no usage yet" : formatTokens(tokensUsed)}
+            {tokensUsed === null ? t("inspector.noUsage") : formatTokens(tokensUsed)}
           </span>
           <span className="context-total">
             {tokensUsed === null
-              ? "reported per turn by the leader"
-              : "input + output this session"}
+              ? t("inspector.noUsageHint")
+              : t("inspector.usageHint")}
           </span>
         </div>
       </section>
 
       <section className="inspector-section inspector-terminal-section">
         <div className="inspector-head">
-          <span className="inspector-label">TERMINAL</span>
+          <span className="inspector-label">{t("inspector.terminal")}</span>
           <span className="inspector-count">
             {run === null
               ? 0
@@ -162,7 +165,7 @@ export function Inspector({
                   : 0}
           </span>
         </div>
-        <div className="inspector-term-tabs" role="tablist" aria-label="Terminal view">
+        <div className="inspector-term-tabs" role="tablist" aria-label={t("inspector.terminalView")}>
           <button
             type="button"
             role="tab"
@@ -173,7 +176,7 @@ export function Inspector({
             }
             onClick={() => selectTerminalTab("agent")}
           >
-            Agent
+            {t("inspector.agentTab")}
           </button>
           <button
             type="button"
@@ -185,13 +188,13 @@ export function Inspector({
             }
             onClick={() => selectTerminalTab("shell")}
           >
-            Shell
+            {t("inspector.shellTab")}
           </button>
           <span
             className="inspector-term-cwd"
-            title={workspace ?? "No workspace selected"}
+            title={workspace ?? t("inspector.noWorkspaceTitle")}
           >
-            {workspace ?? "no workspace"}
+            {workspace ?? t("inspector.noWorkspace")}
           </span>
         </div>
         <div
@@ -201,9 +204,7 @@ export function Inspector({
           }
         >
           {run === null ? (
-            <div className="it-dim">
-              Terminal output will stream here once the agent runs a command.
-            </div>
+            <div className="it-dim">{t("inspector.emptyTerminal")}</div>
           ) : (
             <>
               <div className="inspector-term-line it-command">
@@ -212,8 +213,8 @@ export function Inspector({
               {run.lines.length === 0 ? (
                 <div className="inspector-term-line it-dim">
                   {run.status === "in_progress"
-                    ? "Running…"
-                    : "No output."}
+                    ? t("inspector.running")
+                    : t("inspector.noOutput")}
                 </div>
               ) : (
                 run.lines.map((line, index) => (

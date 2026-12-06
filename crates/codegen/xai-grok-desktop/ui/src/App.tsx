@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "./hooks/useI18n";
 import { useSession } from "./hooks/useSession";
 import { useSettings } from "./hooks/useSettings";
 import { formatTokens } from "./lib/format";
@@ -14,6 +15,7 @@ import { TitleBar } from "./components/TitleBar";
 import { Welcome } from "./components/Welcome";
 
 export default function App() {
+  const { t } = useI18n();
   const {
     state,
     newSession,
@@ -199,8 +201,8 @@ export default function App() {
       />
       <div className="sr-only" aria-live="polite">
         {state.tokensUsed === null
-          ? "No token usage reported yet"
-          : "Context uses " + formatTokens(state.tokensUsed) + " tokens"}
+          ? t("app.noUsage")
+          : t("app.usage", { tokens: formatTokens(state.tokensUsed) })}
       </div>
     </div>
   );

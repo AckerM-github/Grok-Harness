@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "../hooks/useI18n";
 import type { SettingsModel, SettingsSnapshot } from "../lib/bridge";
 import { formatTokens } from "../lib/format";
+import type { LangPref } from "../lib/i18n";
 import { BookOpen, Cpu, Folder, X } from "./Icons";
 
 export interface SettingsPanelProps {
@@ -30,23 +32,28 @@ function ModelRow({
   model: SettingsModel;
   isDefault: boolean;
 }) {
-  let credential = "login or XAI_API_KEY";
+  const { t } = useI18n();
+  let credential = t("settings.credentialLogin");
   if (model.hasApiKey === true) {
-    credential = "api_key in config";
+    credential = t("settings.credentialApiKey");
   } else if (model.envKey !== undefined) {
-    credential = "env " + model.envKey;
+    credential = t("settings.credentialEnv", { name: model.envKey });
   }
   return (
     <div className="settings-model">
       <div className="settings-model-head">
         <span className="settings-model-id">{model.modelId}</span>
-        {isDefault ? <span className="settings-tag">default</span> : null}
+        {isDefault ? (
+          <span className="settings-tag">{t("settings.default")}</span>
+        ) : null}
       </div>
       <div className="settings-model-meta">
         <span>{model.model ?? model.modelId}</span>
         {model.apiBackend !== undefined ? <span>· {model.apiBackend}</span> : null}
         {model.contextWindow !== undefined ? (
-          <span>· {formatTokens(model.contextWindow)} ctx</span>
+          <span>
+            · {formatTokens(model.contextWindow)} {t("settings.context")}
+          </span>
         ) : null}
       </div>
       <div className="settings-model-meta">
@@ -75,6 +82,7 @@ export function SettingsPanel({
   onPickWorkspace,
   onOpenConfig,
 }: SettingsPanelProps) {
+  const { t, pref, setPref } = useI18n();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -99,11 +107,11 @@ export function SettingsPanel({
   let configState = "-";
   if (snapshot !== null) {
     if (snapshot.parseError !== undefined) {
-      configState = "parse error";
+      configState = t("settings.parseError");
     } else if (snapshot.configExists) {
-      configState = "loaded";
+      configState = t("settings.loaded");
     } else {
-      configState = "missing (defaults apply)";
+      configState = t("settings.missing");
     }
   }
 
@@ -120,17 +128,17 @@ export function SettingsPanel({
         className="settings-panel"
         role="dialog"
         aria-modal="true"
-        aria-label="Settings"
+        aria-label={t("settings.title")}
       >
         <header className="settings-head">
-          <span className="settings-title">Settings</span>
+          <span className="settings-title">{t("settings.title")}</span>
           <div className="settings-head-actions">
             <button
               type="button"
               className="settings-icon-button"
               onClick={onRefresh}
-              title="Re-read config.toml"
-              aria-label="Re-read config.toml"
+              title={t("settings.reread")}
+              aria-label={t("settings.reread")}
             >
               <BookOpen size={13} />
             </button>
@@ -138,8 +146,8 @@ export function SettingsPanel({
               type="button"
               className="settings-icon-button"
               onClick={onClose}
-              title="Close (Esc)"
-              aria-label="Close settings"
+              title={t("settings.close")}
+              aria-label={t("settings.closeAria")}
             >
               <X size={13} />
             </button>
@@ -151,38 +159,35 @@ export function SettingsPanel({
 
           <section className="settings-section">
             <div className="settings-label">
-              <Folder size={11} /> WORKSPACE
+              <Folder size={11} /> {t("settings.workspace")}
             </div>
             <div className="settings-row">
               <div className="settings-path" title={effectiveWorkspace ?? undefined}>
-                {effectiveWorkspace ?? "not set"}
+                {effectiveWorkspace ?? t("settings.notSet")}
                 {workspace === null && effectiveWorkspace !== null ? (
-                  <span className="settings-path-tag">process cwd</span>
+                  <span className="settings-path-tag">{t("settings.processCwd")}</span>
                 ) : null}
               </div>
               <button type="button" className="settings-button" onClick={onPickWorkspace}>
-                Change folder…
+                {t("settings.changeFolder")}
               </button>
             </div>
             <div className="settings-hint">
               {workspace === null
-                ? "No workspace chosen yet: new sessions use the process working directory. Pick a folder to change that."
-                : "New sessions start here. The choice is remembered across launches."}
+                ? t("settings.workspaceHintUnset")
+                : t("settings.workspaceHintSet")}
             </div>
           </section>
 
           <section className="settings-section">
             <div className="settings-label">
-              <Cpu size={11} /> MODELS
+              <Cpu size={11} /> {t("settings.models")}
             </div>
             {loading && snapshot === null ? (
-              <div className="settings-hint">Reading config.toml…</div>
+              <div className="settings-hint">{t("settings.reading")}</div>
             ) : null}
             {!loading && models.length === 0 ? (
-              <div className="settings-hint">
-                No [model.*] entries. Sessions use the built-in catalogue; pick a
-                model in the composer.
-              </div>
+              <div className="settings-hint">{t("settings.noModels")}</div>
             ) : null}
             <div className="settings-models">
               {models.map((model) => (
@@ -196,29 +201,29 @@ export function SettingsPanel({
           </section>
 
           <section className="settings-section">
-            <div className="settings-label">CONFIG</div>
+            <div className="settings-label">{t("settings.config")}</div>
             <div className="settings-kv">
-              <span>file</span>
+              <span>{t("settings.file")}</span>
               <code title={snapshot?.configPath}>
                 {snapshot === null ? "-" : shorten(snapshot.configPath)}
               </code>
             </div>
             <div className="settings-kv">
-              <span>status</span>
+              <span>{t("settings.status")}</span>
               <code>{configState}</code>
             </div>
             <div className="settings-kv">
-              <span>default model</span>
-              <code>{snapshot?.defaultModel ?? "built-in"}</code>
+              <span>{t("settings.defaultModel")}</span>
+              <code>{snapshot?.defaultModel ?? t("settings.builtin")}</code>
             </div>
             <div className="settings-kv">
-              <span>login token</span>
+              <span>{t("settings.loginToken")}</span>
               <code>
                 {snapshot === null
                   ? "-"
                   : snapshot.authJson
-                    ? "auth.json present"
-                    : "none (api_key / XAI_API_KEY)"}
+                    ? t("settings.authPresent")
+                    : t("settings.authNone")}
               </code>
             </div>
             {snapshot?.parseError !== undefined ? (
@@ -226,19 +231,51 @@ export function SettingsPanel({
             ) : null}
             <div className="settings-row settings-row--end">
               <button type="button" className="settings-button" onClick={onOpenConfig}>
-                Open config.toml
+                {t("settings.openConfig")}
               </button>
             </div>
           </section>
 
           <section className="settings-section">
-            <div className="settings-label">ABOUT</div>
+            <div className="settings-label">{t("settings.language")}</div>
+            <div
+              className="settings-lang"
+              role="group"
+              aria-label={t("settings.language")}
+            >
+              {(
+                [
+                  ["auto", t("settings.langAuto")],
+                  ["en", t("settings.langEn")],
+                  ["zh", t("settings.langZh")],
+                ] as Array<[LangPref, string]>
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  data-lang-option={value}
+                  className={
+                    "settings-button settings-lang-option" +
+                    (pref === value ? " is-active" : "")
+                  }
+                  aria-pressed={pref === value}
+                  onClick={() => setPref(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="settings-hint">{t("settings.languageHint")}</div>
+          </section>
+
+          <section className="settings-section">
+            <div className="settings-label">{t("settings.about")}</div>
             <div className="settings-kv">
-              <span>shell</span>
+              <span>{t("settings.shell")}</span>
               <code>grok desktop {snapshot?.version ?? "0.1.0"}</code>
             </div>
             <div className="settings-kv">
-              <span>protocol</span>
+              <span>{t("settings.protocol")}</span>
               <code>ACP over leader IPC</code>
             </div>
           </section>

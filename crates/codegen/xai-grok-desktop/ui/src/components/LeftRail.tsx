@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../hooks/useI18n";
 import { formatTokens } from "../lib/format";
+import type { Translate } from "../lib/i18n";
 import type { SessionRow } from "../lib/session";
 import {
   Cpu,
@@ -13,9 +15,9 @@ import {
   Trash,
 } from "./Icons";
 
-function shortPath(path: string | null): string {
+function shortPath(path: string | null, t: Translate): string {
   if (path === null || path.length === 0) {
-    return "not set";
+    return t("rail.notSet");
   }
   const parts = path.split(/[\\/]+/).filter(Boolean);
   return parts.length > 0 ? parts[parts.length - 1] : path;
@@ -26,13 +28,13 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** Compact age, in the same voice as the mock: now / 5m / 3h / Tue / Dec 3. */
-function ageLabel(ms: number | undefined, now: number): string {
+function ageLabel(ms: number | undefined, now: number, t: Translate): string {
   if (ms === undefined) {
     return "";
   }
   const delta = Math.max(0, now - ms);
   if (delta < MINUTE) {
-    return "now";
+    return t("rail.now");
   }
   if (delta < HOUR) {
     return `${Math.floor(delta / MINUTE)}m`;
@@ -50,7 +52,7 @@ function ageLabel(ms: number | undefined, now: number): string {
 type Group = { label: string; rows: SessionRow[] };
 
 /** Bucket the roster into Today / Yesterday / Older, preserving leader order. */
-function groupRows(rows: SessionRow[], now: number): Group[] {
+function groupRows(rows: SessionRow[], now: number, t: Translate): Group[] {
   const today: SessionRow[] = [];
   const yesterday: SessionRow[] = [];
   const older: SessionRow[] = [];
@@ -69,9 +71,9 @@ function groupRows(rows: SessionRow[], now: number): Group[] {
     }
   }
   return [
-    { label: "Today", rows: today },
-    { label: "Yesterday", rows: yesterday },
-    { label: "Older", rows: older },
+    { label: t("rail.today"), rows: today },
+    { label: t("rail.yesterday"), rows: yesterday },
+    { label: t("rail.older"), rows: older },
   ].filter((group) => group.rows.length > 0);
 }
 
@@ -108,6 +110,7 @@ export function LeftRail({
   onOpenSettings: () => void;
   onOpenWelcome: () => void;
 }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -207,7 +210,7 @@ export function LeftRail({
     const haystack = `${row.title ?? ""} ${row.cwd}`.toLowerCase();
     return haystack.includes(normalized);
   });
-  const groups = groupRows(visible, now);
+  const groups = groupRows(visible, now, t);
 
   return (
     <aside className="left-rail">
@@ -215,7 +218,7 @@ export function LeftRail({
         type="button"
         className="rail-brand"
         onClick={onOpenWelcome}
-        aria-label="Open the grok welcome screen"
+        aria-label={t("titlebar.openWelcome")}
         title="grok desktop"
       >
         <span className="rail-logo" aria-hidden="true">
@@ -229,7 +232,7 @@ export function LeftRail({
 
       <button type="button" className="new-session" onClick={onNewSession}>
         <Plus size={13} />
-        New session
+        {t("rail.newSession")}
       </button>
 
       <div className="search-box">
@@ -239,8 +242,8 @@ export function LeftRail({
           type="text"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search sessions"
-          aria-label="Search sessions"
+          placeholder={t("rail.search")}
+          aria-label={t("rail.search")}
         />
         <kbd>/</kbd>
       </div>
@@ -277,26 +280,26 @@ export function LeftRail({
                           setEditingId(null);
                         }
                       }}
-                      aria-label="Session title"
+                      aria-label={t("rail.sessionTitle")}
                     />
                   ) : confirming ? (
                     <div className="session-confirm">
                       <span className="session-confirm-text">
-                        Delete this session?
+                        {t("rail.deleteConfirm")}
                       </span>
                       <button
                         type="button"
                         className="session-confirm-yes"
                         onClick={() => void confirmDelete(row)}
                       >
-                        Delete
+                        {t("rail.delete")}
                       </button>
                       <button
                         type="button"
                         className="session-confirm-no"
                         onClick={() => setConfirmingId(null)}
                       >
-                        Cancel
+                        {t("rail.cancel")}
                       </button>
                     </div>
                   ) : (
@@ -315,7 +318,7 @@ export function LeftRail({
                           {row.title ?? row.sessionId}
                         </span>
                         <span className="session-time">
-                          {busy ? "…" : active ? "now" : ageLabel(row.lastChangeUnixMs, now)}
+                          {busy ? "…" : active ? t("rail.now") : ageLabel(row.lastChangeUnixMs, now, t)}
                         </span>
                       </button>
                       <span className="session-actions">
@@ -323,8 +326,8 @@ export function LeftRail({
                           type="button"
                           className="session-action"
                           onClick={() => beginRename(row)}
-                          title="Rename session"
-                          aria-label={`Rename ${row.title ?? row.sessionId}`}
+                          title={t("rail.rename")}
+                          aria-label={`${t("rail.rename")}: ${row.title ?? row.sessionId}`}
                         >
                           <Pencil size={11} />
                         </button>
@@ -336,8 +339,8 @@ export function LeftRail({
                             setEditingId(null);
                             setConfirmingId(row.sessionId);
                           }}
-                          title="Delete session"
-                          aria-label={`Delete ${row.title ?? row.sessionId}`}
+                          title={t("rail.deleteSession")}
+                          aria-label={`${t("rail.deleteSession")}: ${row.title ?? row.sessionId}`}
                         >
                           <Trash size={11} />
                         </button>
@@ -350,10 +353,10 @@ export function LeftRail({
           </div>
         ))}
         {groups.length === 0 && normalized.length > 0 ? (
-          <div className="session-empty">No sessions match “{query}”.</div>
+          <div className="session-empty">{t("rail.noMatch", { query })}</div>
         ) : null}
         {groups.length === 0 && normalized.length === 0 ? (
-          <div className="session-empty">No session yet - start one above.</div>
+          <div className="session-empty">{t("rail.empty")}</div>
         ) : null}
         {error !== null ? (
           <div className="session-error" role="alert">
@@ -365,21 +368,21 @@ export function LeftRail({
       <div className="rail-footer">
         <div className="rail-stat">
           <Folder size={12} />
-          <span className="rail-stat-label">WORKSPACE</span>
+          <span className="rail-stat-label">{t("rail.workspace")}</span>
           <span className="rail-stat-value" title={workspace ?? undefined}>
-            {shortPath(workspace)}
+            {shortPath(workspace, t)}
           </span>
         </div>
         <div className="rail-stat">
           <Cpu size={12} />
-          <span className="rail-stat-label">MODEL</span>
+          <span className="rail-stat-label">{t("rail.model")}</span>
           <span className="rail-stat-value rail-stat-accent">
             {modelLabel ?? "-"}
           </span>
         </div>
         <div className="rail-stat">
           <Gauge size={12} />
-          <span className="rail-stat-label">TOKENS</span>
+          <span className="rail-stat-label">{t("rail.tokens")}</span>
           <span className="rail-stat-value">
             {tokensUsed === null ? "-" : formatTokens(tokensUsed)}
           </span>
@@ -388,10 +391,10 @@ export function LeftRail({
           type="button"
           className="rail-settings"
           onClick={onOpenSettings}
-          title="Settings (Ctrl+,)"
+          title={`${t("rail.settings")} (Ctrl+,)`}
         >
           <Settings size={12} />
-          <span>Settings</span>
+          <span>{t("rail.settings")}</span>
           <kbd>Ctrl ,</kbd>
         </button>
       </div>

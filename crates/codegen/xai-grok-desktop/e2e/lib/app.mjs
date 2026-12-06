@@ -104,12 +104,16 @@ export async function readState(cdp) {
 // Basic user actions.
 // ---------------------------------------------------------------------------
 
+// The pill carries data-status for the tests, so the UI language never matters.
+// The text fallback keeps older builds (and the Chinese labels) working.
 export async function waitReady(cdp, timeoutMs = 60000) {
   await cdp.waitFor(
     "(function(){var app=document.querySelector(\".app\");" +
       "var pill=document.querySelector(\".status-pill\");" +
       "if(!app||!pill) return false;" +
-      "return pill.innerText.trim().indexOf(\"Ready\") === 0;})()",
+      "if(pill.getAttribute(\"data-status\") === \"idle\") return true;" +
+      "var text=pill.innerText.trim();" +
+      "return text.indexOf(\"Ready\") === 0 || text.indexOf(\"就绪\") === 0;})()",
     timeoutMs,
     200,
   );
@@ -227,7 +231,9 @@ export async function waitTurnDone(cdp, minAssistantGroups = 1, timeoutMs = 1200
   await cdp.waitFor(
     "(function(){var pill=document.querySelector(\".status-pill\");" +
       "if(!pill) return false;" +
-      "if(pill.innerText.trim().indexOf(\"Ready\") !== 0) return false;" +
+      "var ready=pill.getAttribute(\"data-status\") === \"idle\" ||" +
+      "pill.innerText.trim().indexOf(\"Ready\") === 0 || pill.innerText.trim().indexOf(\"就绪\") === 0;" +
+      "if(!ready) return false;" +
       "return document.querySelectorAll(\".assistant-group\").length >= " +
       String(minimum) +
       ";})()",
@@ -389,13 +395,17 @@ export async function permissionCardInfo(cdp) {
 }
 
 export async function clickAllowOnce(cdp) {
+  // data-decision is language independent; the label match keeps builds
+  // without the attribute working.
   const clicked = await cdp.evaluate(
     "(function(){var cards=Array.from(document.querySelectorAll(\".permission-card\")).filter(function(c){return !c.classList.contains(\"permission-card--handled\");});" +
       "for(var i=0;i<cards.length;i++){" +
+      "var direct=cards[i].querySelector('button[data-decision=\"allow_once\"]');" +
+      "if(direct && !direct.disabled){direct.click();return (direct.innerText||'').trim();}" +
       "var buttons=Array.from(cards[i].querySelectorAll(\"button\"));" +
       "for(var j=0;j<buttons.length;j++){" +
       "var label=(buttons[j].innerText||\"\").trim();" +
-      "if(/^allow once$/i.test(label)){buttons[j].click();return label;}}}" +
+      "if(/^(allow once|允许一次)$/i.test(label)){buttons[j].click();return label;}}}" +
       "return null;})()",
   );
   return clicked === undefined ? null : clicked;

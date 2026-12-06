@@ -83,6 +83,9 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
   会话模式（Ctrl Shift P）、模型选择、reasoning effort 选择、权限卡、终端面板、
   会话搜索（`/`）/重命名/删除。终端面板分两页：Agent 是 agent 命令的只读镜像，
   Shell 是一个可交互的 PowerShell（xterm.js 6）。
+- `ui/src/lib/i18n.ts`：界面文案的中英双语字典与 `t()`，语言选择存
+  `localStorage["grok.desktop.lang"]`（默认跟随系统），设置面板里可切换。
+  只译本仓的 chrome，agent 输出与会话标题原样显示，见 `design/i18n.md`。
 - `design/`：设计稿与工程笔记。
 
 ## 文档索引
@@ -97,6 +100,7 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 | `design/commands-and-modes.md` | slash 命令来源、session mode 与 PermissionMode 的区别、快捷键 |
 | `design/permissions.md` | `session/request_permission` 的 option 语义、三个按钮的映射、卡片三态 |
 | `design/sessions.md` | 会话 roster/attach、改名与删除的 wire 规则、reload 陷阱 |
+| `design/i18n.md` | 中英双语的取值范围、语言解析与存储、键的组织、e2e 钉英文的原因 |
 | `design/reasoning-effort.md` | `configOptions` 里的思考等级：wire 形态、自定义模型菜单、reload 缓存、Vite 旧模块坑 |
 | `e2e/README.md` | CDP e2e harness：场景、启动方式、mock 模型配置、PASS/FAIL markers |
 | `design/signing-and-updates.md` | Windows 签名三方案（Azure Artifact Signing / OV·EV / 自签名）、updater 链路与 latest.json、本地自签名测试、CI 轮廓与决策表（**updater 已决定不做**，仅作将来参考） |
@@ -107,4 +111,6 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
    Authenticode 必须在 bundle 步内完成。自动更新**已取消**（2026-12-06），
    不再接 `tauri-plugin-updater`，发版走手工分发 setup.exe + 绿色 zip。
 2. 打包：MSI 冒烟、图标、`grok` 可执行文件按 Apache-2.0 NOTICE 分发。
-3. 体验：i18n（界面文案目前全英文；401 / 限流 / leader 不可达已有分类提示与 `grok login` 动作，见 `src/errors.rs` 与 `components/NoticeBar.tsx`）。
+3. 体验：界面已支持中英双语（见 `design/i18n.md`），剩余的是更多语言与文档站；
+   401 / 限流 / leader 不可达已有分类提示与 `grok login` 动作，见 `src/errors.rs`
+   与 `components/NoticeBar.tsx`。

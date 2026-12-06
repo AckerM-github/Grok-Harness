@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "../hooks/useI18n";
+import type { Translate } from "../lib/i18n";
 import { Rocket, Sparkles } from "./Icons";
 
 // Total length of the launch: ignition morph, ascent, then the cover fades and
@@ -7,9 +9,9 @@ const LAUNCH_MS = 1320;
 
 type Phase = "idle" | "launch";
 
-function shortPath(path: string | null): string {
+function shortPath(path: string | null, t: Translate): string {
   if (path === null || path.length === 0) {
-    return "no workspace";
+    return t("welcome.noWorkspace");
   }
   const parts = path.split(/[\\/]+/).filter(Boolean);
   return parts.length > 0 ? parts[parts.length - 1] : path;
@@ -32,6 +34,7 @@ export function Welcome({
   hasSession: boolean;
   onDismiss: () => void;
 }) {
+  const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>("idle");
   const launching = useRef(false);
   const timer = useRef<number | null>(null);
@@ -105,7 +108,7 @@ export function Welcome({
     <div
       className={phase === "launch" ? "welcome welcome--launch" : "welcome"}
       role="dialog"
-      aria-label="grok desktop"
+      aria-label={t("welcome.aria")}
       onPointerDown={launch}
     >
       <span className="welcome-ghost" aria-hidden="true">
@@ -128,19 +131,17 @@ export function Welcome({
         <h1 className="welcome-word">Grok</h1>
         <p className="welcome-sub">Desktop · 0.1.0</p>
         <p className="welcome-tagline">
-          {hasSession
-            ? "Your session stays exactly where you left it."
-            : "Agentic coding, one keystroke away."}
+          {hasSession ? t("welcome.taglineReturn") : t("welcome.taglineFresh")}
         </p>
         <div className="welcome-hint">
           <span className="welcome-caret" aria-hidden="true" />
-          {hasSession ? "Press any key to return" : "Press any key to begin"}
+          {hasSession ? t("welcome.return") : t("welcome.begin")}
         </div>
       </div>
       <div className="welcome-meta">
-        <span>{shortPath(workspace)}</span>
+        <span>{shortPath(workspace, t)}</span>
         <span className="welcome-dot">·</span>
-        <span>{model ?? "no model"}</span>
+        <span>{model ?? t("welcome.noModel")}</span>
         <span className="welcome-dot">·</span>
         <span>ACP over leader IPC</span>
       </div>

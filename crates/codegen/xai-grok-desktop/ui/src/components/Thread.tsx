@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useI18n } from "../hooks/useI18n";
 import type {
   PermissionDecision,
   RequestId,
@@ -15,6 +16,7 @@ export function Thread({
   state: SessionState;
   onPermission: (requestId: RequestId, decision: PermissionDecision) => void;
 }) {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,8 +37,8 @@ export function Thread({
             <span className="connection-banner-dot" />
             <span>
               {state.connection === "error"
-                ? "ACP connection error"
-                : "ACP disconnected"}
+                ? t("thread.connectionError")
+                : t("thread.disconnected")}
               {state.connectionDetail !== undefined
                 ? " · " + state.connectionDetail
                 : ""}
@@ -51,10 +53,10 @@ export function Thread({
             </div>
             <p>
               {state.connection === "connecting"
-                ? "Connecting to ACP…"
-                : "Start by describing a task in the composer below."}
+                ? t("thread.connecting")
+                : t("thread.start")}
             </p>
-            <span>Read / Edit / Bash / permission events will stream here.</span>
+            <span>{t("thread.streamHint")}</span>
           </div>
         ) : null}
 

@@ -22,7 +22,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { DEFAULT_CDP_PORT, defaultPort } from "./lib/cdp.mjs";
+import { DEFAULT_CDP_PORT, connect, defaultPort, sleep } from "./lib/cdp.mjs";
 
 const E2E_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +35,30 @@ const SCENARIOS = [
   { name: "search-rename-delete", file: "scenarios/search-rename-delete.mjs", timeoutMs: 240000 },
   { name: "reload-race", file: "scenarios/reload-race.mjs", timeoutMs: 180000 },
 ];
+
+// The chrome copy is bilingual now, so the scenarios pin the UI to English
+// before they run and assert on English labels (plus the data-* hooks).
+const LANG_STORAGE_KEY = "grok.desktop.lang";
+
+async function pinUiLanguage(port) {
+  const cdp = await connect(port);
+  try {
+    const stored = await cdp.evaluate(
+      "localStorage.getItem(" + JSON.stringify(LANG_STORAGE_KEY) + ")",
+    );
+    if (stored === "en") {
+      return "already English";
+    }
+    await cdp.evaluate(
+      "localStorage.setItem(" + JSON.stringify(LANG_STORAGE_KEY) + ", \"en\")",
+    );
+    await cdp.reload();
+    await sleep(800);
+    return "was " + JSON.stringify(stored) + ", reloaded in English";
+  } finally {
+    cdp.close();
+  }
+}
 
 const USAGE = [
   "Usage: node e2e/run.mjs [--only scenario1,scenario2] [--help]",
@@ -278,7 +302,17 @@ async function main() {
     "Running " + selected.length + " scenario(s) against CDP port " + port +
       " (http://127.0.0.1:" + port + "/json/list).\n",
   );
-  process.stdout.write("The app must already be running; see e2e/README.md.\n\n");
+  process.stdout.write("The app must already be running; see e2e/README.md.\n");
+
+  try {
+    process.stdout.write("UI language pinned: " + (await pinUiLanguage(port)) + "\n\n");
+  } catch (err) {
+    process.stdout.write(
+      "warning: could not pin the UI language (" +
+        (err && err.message ? err.message : String(err)) +
+        "); scenarios rely on the data-* hooks and English copy.\n\n",
+    );
+  }
 
   const results = [];
   for (const scenario of selected) {

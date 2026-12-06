@@ -1,3 +1,4 @@
+import { useI18n } from "../hooks/useI18n";
 import { getBridge } from "../lib/bridge";
 import type { WindowControlAction } from "../lib/bridge";
 import { Minus, Sparkles, Square, X } from "./Icons";
@@ -18,6 +19,7 @@ export function TitleBar({
   title: string;
   onOpenWelcome: () => void;
 }) {
+  const { t } = useI18n();
   return (
     // Tauri 2.13's drag script understands `deep`: the whole bar drags the
     // window, while CLICKABLE_TAGS (buttons) keep receiving their own clicks.
@@ -26,7 +28,7 @@ export function TitleBar({
         <button
           type="button"
           className="titlebar-home"
-          aria-label="Open the grok welcome screen"
+          aria-label={t("titlebar.openWelcome")}
           title="grok desktop"
           onClick={onOpenWelcome}
         >
@@ -43,7 +45,7 @@ export function TitleBar({
         <button
           type="button"
           className="window-button"
-          aria-label="Minimize window"
+          aria-label={t("titlebar.minimize")}
           onClick={() => controlWindow("minimize")}
         >
           <Minus size={10} />
@@ -51,7 +53,7 @@ export function TitleBar({
         <button
           type="button"
           className="window-button"
-          aria-label="Maximize window"
+          aria-label={t("titlebar.maximize")}
           onClick={() => controlWindow("maximize")}
         >
           <Square size={9} />
@@ -59,7 +61,7 @@ export function TitleBar({
         <button
           type="button"
           className="window-button window-close"
-          aria-label="Close window"
+          aria-label={t("titlebar.close")}
           onClick={() => controlWindow("close")}
         >
           <X size={10} />

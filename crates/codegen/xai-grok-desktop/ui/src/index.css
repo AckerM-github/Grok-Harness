@@ -3241,3 +3241,23 @@ button {
   border-radius: 4px;
 }
 
+/* Language switch: three flat buttons under LANGUAGE in Settings. */
+.settings-lang {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.settings-lang-option {
+  min-width: 74px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.settings-lang-option.is-active {
+  border-color: rgba(169, 157, 240, 0.6);
+  background: rgba(141, 129, 221, 0.22);
+  color: var(--text);
+}
+

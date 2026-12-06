@@ -1,3 +1,4 @@
+import { useI18n } from "../hooks/useI18n";
 import type { PermissionBlock, PermissionDecision } from "../lib/session";
 import { Check, Lock } from "./Icons";
 
@@ -17,6 +18,7 @@ export function PermissionCard({
   block: PermissionBlock;
   onAnswer: (decision: PermissionDecision) => void;
 }) {
+  const { t } = useI18n();
   const open = block.gate === "open";
   const handled = block.gate === "handled";
   const className = [
@@ -37,16 +39,16 @@ export function PermissionCard({
   return (
     <section
       className={className}
-      aria-label="Permission required"
+      aria-label={t("permission.aria")}
       aria-busy={block.gate === "submitting"}
       aria-live="polite"
     >
       <div className="permission-kicker">
         {handled ? <Check size={11} /> : <Lock size={11} />}
-        <span>{handled ? "RESOLVED" : "PERMISSION REQUIRED"}</span>
+        <span>{handled ? t("permission.resolved") : t("permission.required")}</span>
         <span className="permission-sep">·</span>
         <span className="permission-tool">
-          {(block.toolName || "terminal").toUpperCase()}
+          {(block.toolName || t("permission.toolFallback")).toUpperCase()}
         </span>
       </div>
       <h3 className="permission-title">{block.title}</h3>
@@ -60,7 +62,7 @@ export function PermissionCard({
         </div>
       ) : null}
       {handled ? (
-        <p className="permission-note">{block.note ?? "Answered"}</p>
+        <p className="permission-note">{block.note ?? t("permission.answered")}</p>
       ) : null}
       {block.error !== undefined ? (
         <p className="permission-error">{block.error}</p>
@@ -69,26 +71,31 @@ export function PermissionCard({
         <button
           type="button"
           className="btn btn-deny"
+          data-decision="deny"
           disabled={!open}
           onClick={() => answer("deny")}
         >
-          Deny
+          {t("permission.deny")}
         </button>
         <button
           type="button"
           className="btn btn-ghost"
+          data-decision="always_allow"
           disabled={!open}
           onClick={() => answer("always_allow")}
         >
-          Always allow
+          {t("permission.alwaysAllow")}
         </button>
         <button
           type="button"
           className="btn btn-primary"
+          data-decision="allow_once"
           disabled={!open}
           onClick={() => answer("allow_once")}
         >
-          {block.gate === "submitting" ? "Sending…" : "Allow once"}
+          {block.gate === "submitting"
+            ? t("permission.sending")
+            : t("permission.allowOnce")}
         </button>
       </div>
     </section>
