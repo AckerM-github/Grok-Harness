@@ -235,7 +235,7 @@ export function SettingsPanel({
             <div className="settings-label">ABOUT</div>
             <div className="settings-kv">
               <span>shell</span>
-              <code>grok desktop 0.1.0</code>
+              <code>grok desktop {snapshot?.version ?? "0.1.0"}</code>
             </div>
             <div className="settings-kv">
               <span>protocol</span>

@@ -3,6 +3,7 @@
 本文把「Windows Authenticode 代码签名」与「Tauri 自动更新」拆成可执行的设计：现状、可选方案、精确配置键、可复制的命令与 patch，以及一套**今天在本地就能跑通**的测试配方。本文只新增文档与脚本（`scripts/` 下两个 .ps1），**不改** `tauri.conf.json`、`Cargo.toml`、`src/**`、`ui/**`；文中所有配置片段都标注为「待应用」，不是现状。
 
 最后更新时间：2026-12-06（Tauri 2.13.0 / tauri-cli 2.13.0 / tauri-plugin-updater 2.14.1 / tauri-bundler 2.11.0 / NSIS 3.13 / WiX 3.14.1）。
+> **现状（2026-12-06 决定）**：自动更新**不采用**。updater 插件曾完整接线并跑通本地回环，但项目要自己控制发布节奏，多一套 minisign 密钥、一个必须长期在线的 latest.json 端点、第二条 NSIS 安装路径（更新到一半失败）都不划算，因此整套撤除：tauri.conf.json 不再有 plugins.updater 与 createUpdaterArtifacts，Rust 侧不再依赖 tauri-plugin-updater，.keys/ 已删除，设置面板的「Check for updates」已移除。本文以下各节保留为**将来若重启该功能时的施工图**，其中 §8 的 patch 已不再适用于当前代码，需要按当时的文件重写。代码签名（Authenticode）同理未做，本节的设计与 scripts/sign-local.ps1 仍可直接用。
 
 ## 1. 结论先行
 

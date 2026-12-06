@@ -99,13 +99,12 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 | `design/sessions.md` | 会话 roster/attach、改名与删除的 wire 规则、reload 陷阱 |
 | `design/reasoning-effort.md` | `configOptions` 里的思考等级：wire 形态、自定义模型菜单、reload 缓存、Vite 旧模块坑 |
 | `e2e/README.md` | CDP e2e harness：场景、启动方式、mock 模型配置、PASS/FAIL markers |
-| `design/signing-and-updates.md` | Windows 签名三方案（Azure Artifact Signing / OV·EV / 自签名）、updater 链路与 latest.json、本地自签名测试、CI 轮廓与决策表 |
+| `design/signing-and-updates.md` | Windows 签名三方案（Azure Artifact Signing / OV·EV / 自签名）、updater 链路与 latest.json、本地自签名测试、CI 轮廓与决策表（**updater 已决定不做**，仅作将来参考） |
 
 ## 下一步
 
-1. 自动更新：把 `design/signing-and-updates.md` §8 的 patch 应用到
-   `tauri.conf.json` / `Cargo.toml` / `capabilities/default.json`，再用自签证书 +
-   本地 `latest.json` 走一遍 updater 回环。
-2. 代码签名：证书到位后 `certificateThumbprint` 与 `signCommand` 二选一；
-   Authenticode 必须在 bundle 步内完成，事后补签会让 `.sig` 失效。
-3. 打包：MSI 冒烟、图标、`grok` 可执行文件按 Apache-2.0 NOTICE 分发。
+1. 代码签名：证书到位后 `certificateThumbprint` 与 `signCommand` 二选一；
+   Authenticode 必须在 bundle 步内完成。自动更新**已取消**（2026-12-06），
+   不再接 `tauri-plugin-updater`，发版走手工分发 setup.exe + 绿色 zip。
+2. 打包：MSI 冒烟、图标、`grok` 可执行文件按 Apache-2.0 NOTICE 分发。
+3. 体验：i18n（界面文案目前全英文；401 / 限流 / leader 不可达已有分类提示与 `grok login` 动作，见 `src/errors.rs` 与 `components/NoticeBar.tsx`）。

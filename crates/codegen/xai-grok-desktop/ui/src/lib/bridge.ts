@@ -36,6 +36,8 @@ export interface SettingsSnapshot {
   lastWorkspace?: string;
   /** Where `new_session` falls back to when no workspace is set. */
   processCwd?: string;
+  /** The shell's own version, shown in ABOUT. */
+  version?: string;
 }
 
 /** One image pasted into the composer; base64 has no `data:` prefix. */
@@ -182,6 +184,7 @@ export function normalizeSettings(raw: unknown): SettingsSnapshot {
     models,
     lastWorkspace: readString(raw, "lastWorkspace", "last_workspace"),
     processCwd: readString(raw, "processCwd", "process_cwd"),
+    version: readString(raw, "version"),
   };
 }
 

@@ -51,6 +51,8 @@ pub struct SettingsSnapshot {
     /// What `new_session` falls back to when no workspace has been chosen yet;
     /// shown in the panel so "not set" is never a dead end.
     pub process_cwd: String,
+    /// The shell's own version, so ABOUT never hardcodes it in the UI.
+    pub version: String,
 }
 
 /// Parsed subset of `config.toml`.
@@ -148,6 +150,7 @@ pub fn snapshot(grok_home: &Path) -> SettingsSnapshot {
         process_cwd: std::env::current_dir()
             .map(|path| path.to_string_lossy().into_owned())
             .unwrap_or_default(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
     };
     match std::fs::read_to_string(&config_path) {
         Ok(text) => {

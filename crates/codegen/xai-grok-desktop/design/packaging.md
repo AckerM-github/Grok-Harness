@@ -158,12 +158,19 @@ Couldn't recognize the current folder as a Tauri project. It must contain a taur
 ### 4.5 默认 NSIS，MSI 也可选
 
 任务以 NSIS 为准（免管理员、安装包小），因此 `bundle.targets = ["nsis"]`。
-但 MSI 路径也实测跑通了：`tauri bundle --bundles msi` 在首次构建时自动从 GitHub
+MSI 路径也实测跑通：`tauri bundle --bundles msi` 在首次构建时自动从 GitHub
 下载并校验 WiX 3.14.1（`wix314-binaries.zip`），产物
-`target/release/bundle/msi/grok-desktop_0.1.0_x64_en-US.msi`（5.55 MiB）。
-限制：MSI 是 per-machine 安装，需要管理员提升，且 WiX 属额外工具链；
-所以默认不配 MSI。后续要默认出 MSI：把 `targets` 改成 `["nsis", "msi"]`。
-MSI 未做静默安装冒烟（NSIS 已做），发布前如需 MSI 应补一次 `msiexec /i ... /qn` 验证。
+`target/release/bundle/msi/grok-desktop_0.1.0_x64_en-US.msi`（63.48 MiB，含 150 MiB sidecar 压缩后）。
+
+**MSI 冒烟（2026-12-06）**：非提升用户执行 `msiexec /i ... /qn` 会在 InstallFinalize
+报 `Error 1925: You do not have sufficient privileges ... for all users`（退出码 1603）——
+这是 Tauri WiX 模板把文件装到 `ProgramFilesFolder`、注册表写 HKLM 的必然结果，不是包坏了。
+改为管理安装 `msiexec /a <msi> /qn TARGETDIR=<dir>`（只解包不注册）验证负载：
+退出码 0，解出 `grok-desktop.exe`(16,183,296 B)、`grok.exe`(157,832,704 B)、
+`LICENSE-grok-build.txt`(11,592 B)，直接启动解包后的 exe 窗口标题 `grok`、Responding=True。
+限制：MSI 是 per-machine 安装，需要管理员提升，且 WiX 属额外工具链；所以默认不配 MSI。
+后续要默认出 MSI：把 `targets` 改成 `["nsis", "msi"]`，并在发布检查表里保留一次
+**提升权限**的 `msiexec /i ... /qn` 真实安装 + 卸载冒烟（本机没有提升会话，未能执行）。
 
 ### 4.6 bundle 配置（tauri.conf.json）
 
@@ -284,11 +291,8 @@ sidecar 的代价：
 3. 用 `signtool` 配时间戳；签名要在 bundle 打包前对 `grok-desktop.exe` 完成
    （bundler 默认会 patch 主 exe 写入 bundle 信息，可用 `--no-binary-patching` 保留签名）。
 
-**自动更新（updater）**：未做，`bundle.createUpdaterArtifacts = false`。后续步骤：
-1. 集成 `tauri-plugin-updater`，配置 endpoints 与公钥；
-2. 配置 `TAURI_SIGNING_PRIVATE_KEY` 等环境变量，将 `createUpdaterArtifacts` 改为 true；
-3. 部署更新 manifest（latest.json）到发布通道；注意本仓库的 exe 由 pager-bin 构建，
-   updater 需要同时校验版本号与产物来源。
+**自动更新（updater）**：**已决定不做**（2026-12-06）。插件曾接线并跑通本地回环，但需要长期维护一对 minisign 密钥、一个始终在线的 latest.json 端点，以及第二条 NSIS 安装路径；项目要自己控制发布节奏，因此整套撤除：`plugins.updater`、`createUpdaterArtifacts`、`tauri-plugin-updater` 依赖、`.keys/` 与设置面板的检查按钮都已删除，配置回到 Tauri 默认（`createUpdaterArtifacts = false`）。设计细节保留在 `design/signing-and-updates.md` 供将来重启该功能时参考。
+发版改为手工分发：构建 → 可选 `signtool` 签名 → 上传 setup.exe 与绿色 zip，版本号在 `tauri.conf.json` 的 `version` 与安装器元数据里同步。
 
 ## 10. 校验与冒烟测试命令
 
