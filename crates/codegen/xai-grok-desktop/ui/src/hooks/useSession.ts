@@ -138,6 +138,11 @@ export function useSession(): SessionController {
       if (row.sessionId === state.sessionId) {
         return true;
       }
+      // A click always outranks the automatic restore: on a reload both can
+      // fire in the same tick (the roster lands while the user is already
+      // clicking), and two racing `load_session` calls resolve in either order.
+      // Burning the restore slot here keeps the user's choice.
+      restoredRef.current = true;
       // Announce the switch immediately; `load_session` replays the transcript
       // before it returns, and those updates must land on the new session. The
       // roster title is seeded here because a replay does not resend

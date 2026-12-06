@@ -257,6 +257,7 @@ export function LeftRail({
               return (
                 <div
                   key={row.sessionId}
+                  data-session-id={row.sessionId}
                   className={`session-row${active ? " session-active" : ""}${busy ? " session-row-busy" : ""}`}
                 >
                   {editing ? (
