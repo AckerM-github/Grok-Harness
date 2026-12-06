@@ -50,21 +50,28 @@ separate terminals.
 
 ### 1. Mock model server (port 8899)
 
-Any server that speaks a minimal subset of the OpenAI chat-completions API works:
+The harness ships its own mock: `e2e/mock/model.cjs`. It has no dependencies and
+speaks just enough of the OpenAI chat-completions API:
 
 - `GET /v1/models` -> `{"object":"list","data":[{"id":"mock-model"}]}`
-- `POST /v1/chat/completions` -> SSE deltas (or a plain JSON completion) and, for
-  the permission/terminal scenarios, a **`run_terminal_command` tool call**.
+- `POST /v1/chat/completions` -> SSE deltas, with three reply shapes:
+  - the last user message contains `run_command` -> a **`run_terminal_command`
+    tool call** (once; after the tool result it answers `done`). The
+    `permissions` and `terminal` scenarios rely on this trigger.
+  - the last user message contains `Reply with exactly: X` -> `X`.
+  - anything else -> `done`.
 
-The tool mock used during development is
-`D:\Code\grok-build\.tmp\mock-model-tool.cjs` (not part of the repo). Its trigger
-is deliberately simple: it emits a `run_terminal_command` tool call when the
-*last user message* contains the literal token `run_command` and no tool result
-has been sent afterwards; otherwise it replies with the text `done`. The
-`permissions` and `terminal` scenarios therefore send prompts containing
-`run_command` by default. A plain text-only mock (like
-`D:\dshworkspace\grok-desktop\mock-model.cjs`) is enough for `sessions` and the
-search/rename scenarios, but they still need the same model config.
+```powershell
+# from the repository root; leave it running in its own terminal
+node crates/codegen/xai-grok-desktop/e2e/mock/model.cjs
+# optional overrides
+$env:MOCK_PORT = '8901'; $env:MOCK_LOG = 'D:\tmp\mock.log'
+```
+
+`MOCK_COMMAND` overrides the command the tool call asks for (default
+`node -e "console.log(1)"`). Any other server with the same three behaviors works
+too; the harness only cares that a turn completes, that permission cards appear
+for `run_command` prompts, and that the terminal renders a command plus output.
 
 Expected tool call shape (what the leader/UI needs to see):
 

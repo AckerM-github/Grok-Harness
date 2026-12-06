@@ -2,8 +2,8 @@
 // panel (command line plus streamed output lines).
 //
 // The mock model must answer with a run_terminal_command tool call; the default
-// prompt contains "run_command", which is what .tmp/mock-model-tool.cjs keys
-// on. See e2e/README.md. Env:
+// prompt contains "run_command", which is what e2e/mock/model.cjs keys on.
+// See e2e/README.md. Env:
 //   E2E_TERMINAL_PROMPT - prompt (must trigger the tool call)
 
 import { connect, sleep } from "../lib/cdp.mjs";

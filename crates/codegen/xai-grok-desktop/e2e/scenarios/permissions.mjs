@@ -3,7 +3,7 @@
 //
 // The mock model must answer with a run_terminal_command tool call; the prompt
 // defaults to one containing the literal token "run_command" because that is
-// how .tmp/mock-model-tool.cjs is triggered. See e2e/README.md. Env:
+// how e2e/mock/model.cjs is triggered. See e2e/README.md. Env:
 //   E2E_PERMISSION_PROMPT       - first prompt (must trigger the tool call)
 //   E2E_EXPECT_PERMISSION_NOTE  - optional exact expected note text
 //   E2E_SECOND_CARD=1           - also verify a second prompt opens a new card
