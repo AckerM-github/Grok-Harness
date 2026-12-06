@@ -675,7 +675,7 @@ jobs:
         run: Copy-Item target/release/xai-grok-pager.exe crates/codegen/xai-grok-desktop/bin/grok-x86_64-pc-windows-msvc.exe -Force
 
       - name: Build desktop binary
-        run: cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop --release
+        run: cargo build -p xai-grok-pager-bin --features desktop-bundle --bin grok-desktop --release
 
       - name: Bundle NSIS (+ updater signature)
         working-directory: crates/codegen/xai-grok-desktop

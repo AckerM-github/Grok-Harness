@@ -102,6 +102,17 @@ impl AppState {
 
 /// Start the Tauri application. Returns once the window loop exits.
 pub fn run() -> anyhow::Result<()> {
+    // Tauri picks dev-vs-shipped assets at compile time: `is_dev()` is true
+    // unless the crate was built with `custom-protocol`. A release build that
+    // forgot it would silently open a window pointed at the Vite dev server
+    // (blank unless something listens on 5173), so refuse to start instead.
+    if !cfg!(debug_assertions) && tauri::is_dev() {
+        anyhow::bail!(
+            "this build lacks the custom-protocol feature, so it would load the Vite \
+             dev server instead of the bundled UI; rebuild with --features \
+             desktop-bundle --release"
+        );
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

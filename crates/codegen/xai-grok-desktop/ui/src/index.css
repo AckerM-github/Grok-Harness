@@ -184,24 +184,20 @@ button {
 }
 
 .titlebar-home:hover .titlebar-mark {
-  box-shadow:
-    0 0 20px rgba(141, 129, 221, 0.6),
-    0 0 0 1px rgba(255, 255, 255, 0.16) inset;
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 16px rgba(255, 255, 255, 0.16);
 }
 
+/* The mark is the official @grok tile: black square, white glyph. */
 .titlebar-mark {
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: 5px;
   display: grid;
   place-items: center;
-  color: #f2efff;
-  background:
-    radial-gradient(circle at 28% 20%, rgba(255, 255, 255, 0.38), transparent 38%),
-    conic-gradient(from 210deg at 50% 50%, #5d51b5, #a99df0, #00cfc9, #6e62c8, #5d51b5);
-  box-shadow:
-    0 0 14px rgba(141, 129, 221, 0.38),
-    0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+  color: #ffffff;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .titlebar-brand {
@@ -298,26 +294,23 @@ button {
 }
 
 .rail-brand:hover .rail-logo {
+  border-color: rgba(255, 255, 255, 0.34);
   box-shadow:
-    0 7px 22px rgba(84, 70, 180, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.24) inset;
+    0 6px 20px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(255, 255, 255, 0.12);
 }
 
 .rail-logo {
   width: 34px;
   height: 34px;
   flex: none;
-  border-radius: 9px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  color: #f4f1ff;
-  background:
-    radial-gradient(circle at 30% 18%, rgba(255, 255, 255, 0.35), transparent 40%),
-    linear-gradient(145deg, #8174dc, #4e43a0);
+  color: #ffffff;
+  background: #000000;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 5px 18px rgba(74, 62, 158, 0.4),
-    0 0 0 1px rgba(0, 0, 0, 0.18) inset;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
 
 .rail-brand-text {
@@ -2497,23 +2490,15 @@ button {
 .welcome-orb {
   width: 104px;
   height: 104px;
-  border-radius: 30px;
+  border-radius: 26px;
   display: grid;
   place-items: center;
-  color: #f6f3ff;
-  background:
-    radial-gradient(circle at 30% 18%, rgba(255, 255, 255, 0.42), transparent 42%),
-    conic-gradient(
-      from 210deg at 50% 50%,
-      #5d51b5,
-      #a99df0,
-      #00cfc9,
-      #6e62c8,
-      #5d51b5
-    );
+  color: #ffffff;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 24px 70px rgba(96, 84, 190, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+    0 22px 60px rgba(0, 0, 0, 0.55),
+    0 0 60px rgba(190, 196, 230, 0.12);
   animation: welcome-glow 4.6s ease-in-out infinite;
 }
 
@@ -2593,13 +2578,13 @@ button {
   0%,
   100% {
     box-shadow:
-      0 24px 70px rgba(96, 84, 190, 0.38),
-      0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+      0 22px 60px rgba(0, 0, 0, 0.55),
+      0 0 60px rgba(190, 196, 230, 0.1);
   }
   50% {
     box-shadow:
-      0 28px 94px rgba(126, 108, 240, 0.58),
-      0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+      0 26px 76px rgba(0, 0, 0, 0.62),
+      0 0 78px rgba(210, 216, 245, 0.18);
   }
 }
 

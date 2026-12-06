@@ -1,7 +1,7 @@
 import { useI18n } from "../hooks/useI18n";
 import { getBridge } from "../lib/bridge";
 import type { WindowControlAction } from "../lib/bridge";
-import { Minus, Sparkles, Square, X } from "./Icons";
+import { GrokMark, Minus, Square, X } from "./Icons";
 
 // The window buttons live in the drag region; the Rust `window_control`
 // command owns minimize/toggle-maximize/close so the webview stays a plain
@@ -33,7 +33,7 @@ export function TitleBar({
           onClick={onOpenWelcome}
         >
           <span className="titlebar-mark" aria-hidden="true">
-            <Sparkles size={11} />
+            <GrokMark size={14} />
           </span>
           <span className="titlebar-brand">grok</span>
           <span className="desktop-pill">DESKTOP</span>

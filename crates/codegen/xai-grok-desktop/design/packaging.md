@@ -68,7 +68,8 @@ pnpm --dir crates/codegen/xai-grok-desktop/ui build
 
 # 2) 真正的桌面 exe：来自 xai-grok-pager-bin 的 grok-desktop bin（不是桌面 crate）
 Get-Process grok-desktop -ErrorAction SilentlyContinue | Stop-Process -Force  # 避免 exe 被占用
-cargo +stable build -p xai-grok-pager-bin --features desktop --bin grok-desktop --release
+# desktop-bundle = desktop + tauri/custom-protocol（没有它 exe 会去连 localhost:5173）
+cargo +stable build -p xai-grok-pager-bin --features desktop-bundle --bin grok-desktop --release
 
 # 3) 只打包、不编译：tauri bundle 生成 NSIS 安装包
 cd crates/codegen/xai-grok-desktop
@@ -90,7 +91,8 @@ UI `vite build` < 1 秒，`tauri bundle` 约 10 秒（NSIS 工具链已缓存时
 
 ### 日常增量重建
 
-改 UI 后：重跑 `pnpm --dir .../ui build` 再 `cargo build ... --release`（dist 在编译期嵌进 exe），
+改 UI 后：重跑 `pnpm --dir .../ui build` 再 `cargo build ... --features desktop-bundle --release`
+（dist 在编译期嵌进 exe），
 然后跑一次 `tauri bundle` 即可。**只重跑 bundle 不会更新 exe 里的前端**。
 
 改 tauri.conf.json / 图标后：也要重新 `cargo build ... --release`（图标会经 rc.exe 链进 exe，
@@ -193,36 +195,35 @@ MSI 路径也实测跑通：`tauri bundle --bundles msi` 在首次构建时自�
 | `bundle.windows.webviewInstallMode` | downloadBootstrapper + silent | 见第 8 节 |
 | `bundle.windows.nsis.installMode` | currentUser | 当前用户安装，无需管理员 |
 
-## 5. 图标生成脚本
+## 5. 图标
 
-位置：`crates/codegen/xai-grok-desktop/icons/generate_icons.py`
-（输出目录默认就是脚本所在的 icons/，可用 `--out DIR` 指定）。
+源文件是 `crates/codegen/xai-grok-desktop/icons/source.svg`：黑底方块 + 白色图形，
+图形是官方 @grok 头像（x.com/grok）的矢量描摹（potrace，2 条曲线，坐标 400×400）。
+同一份坐标也复制在 `ui/src/lib/brand.ts` 给 webview 的 `<GrokMark>` 用 —— 改图形要同时改两处。
 
-设计：1024×1024 圆角方块（圆角半径 0.225×边长，四周留 12% 边距），
-对角渐变 `#7ee8ff → #8d81dd → #5b3fbf`，中央白色四角星（两个菱形并集，lucide Sparkles 风格），
-4× 超采样后 LANCZOS 缩放，透明背景。
-
-用法（需要带 Pillow 的 Python；系统 python 可能没有 PIL）：
+整套 PNG/ICO 由 Tauri CLI 生成（不需要自己写脚本）：
 
 ```powershell
 cd D:/Code/grok-build/crates/codegen/xai-grok-desktop
-& C:\Users\74185\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe icons/generate_icons.py
+node ui/node_modules/@tauri-apps/cli/tauri.js icon icons/source.svg -o icons
 ```
 
-脚本写出：
+会写出 Windows/macOS/iOS/Android 全套；本仓只提交用到的这几个：
 
-| 文件 | 尺寸 | 用途 |
-| --- | --- | --- |
-| `icons/icon.png` | 1024×1024 | 源图 / Linux 等 |
-| `icons/128x128@2x.png` | 256×256 | macOS/高分屏 |
-| `icons/128x128.png` | 128×128 | |
-| `icons/32x32.png` | 32×32 | |
-| `icons/icon.ico` | 16/32/48/64/128/256 多尺寸 | Windows：安装器 + exe 资源 |
+| 文件 | 用途 |
+| --- | --- |
+| `icons/source.svg` | 源图（改图标从这里开始） |
+| `icons/icon.png` | 1024×1024，Linux / 源图 |
+| `icons/128x128@2x.png` | 256×256，macOS 高分屏 |
+| `icons/128x128.png` | 128×128 |
+| `icons/64x64.png` | 64×64 |
+| `icons/32x32.png` | 32×32（窗口/任务栏小图标） |
+| `icons/icon.ico` | 16/32/48/64/128/256 多尺寸，Windows：安装器 + exe 资源 |
 
-`icon.ico` 由脚本手写 ICO（≤128 用 32bpp BMP 帧，256 用 PNG 帧）。
-它会经 `crates/codegen/xai-grok-pager-bin/build.rs`（`desktop` feature 下用 rc.exe
-写 manifest + 图标）链进 `grok-desktop.exe`；`bundle.icon` 列表则供 bundler 生成
+`icon.ico` 经 `crates/codegen/xai-grok-pager-bin/build.rs`（`desktop` feature 下用 rc.exe
+写 manifest + 图标）链进 `grok-desktop.exe`；`bundle.icon` 列表供 bundler 生成
 安装器/卸载器图标。改图标后必须重编 exe，否则 exe 里还是旧图标。
+浏览器标签页图标是 `ui/public/favicon.svg`（同一份描摹），注入 logo 时记得一起改。
 
 ## 6. 前端 dist 如何嵌入
 
@@ -314,7 +315,7 @@ Start-Process -FilePath "$dir\uninstall.exe" -ArgumentList '/S' -Wait
 
 | 报错 / 现象 | 原因与处理 |
 | --- | --- |
-| `can't open main binary ...\grok-desktop-probe.exe: 系统找不到指定的文件。 (os error 2)` | `mainBinaryName` 丢失或被改；确认 tauri.conf.json 顶层有 `"mainBinaryName": "grok-desktop"`，且已先 `cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop --release` |
+| `can't open main binary ...\grok-desktop-probe.exe: 系统找不到指定的文件。 (os error 2)` | `mainBinaryName` 丢失或被改；确认 tauri.conf.json 顶层有 `"mainBinaryName": "grok-desktop"`，且已先 `cargo build -p xai-grok-pager-bin --features desktop-bundle --bin grok-desktop --release` |
 | `Couldn't recognize the current folder as a Tauri project` | 在 `ui/` 里跑了 CLI；cd 到 `crates/codegen/xai-grok-desktop` 再跑 `node ui/node_modules/@tauri-apps/cli/tauri.js bundle` |
 | NSIS 下载失败 / 卡住 | 首次 bundle 需取 GitHub release；设置 `HTTP_PROXY/HTTPS_PROXY` 后重试，缓存目录 `%LOCALAPPDATA%\tauri` |
 | 安装后双击无反应/白屏 | 目标机缺 WebView2 运行时，或 exe 被 SmartScreen 拦；先确认 WebView2 版本 |

@@ -23,6 +23,13 @@ default = []
 # Webview shell (tauri/wry). Off by default so a TUI-only build never resolves a
 # GUI toolkit; enabled by xai-grok-pager-bin's `desktop` feature.
 webview = ["dep:tauri", "dep:tauri-plugin-dialog"]
+# Production switch. Tauri decides dev-vs-shipped with tauri::is_dev(), which is
+# simply "the tauri crate was compiled without custom-protocol"; the official
+# template gets it from the tauri CLI. We drive cargo directly, so a release
+# build that forgets this feature silently boots a window pointed at
+# http://localhost:5173 and shows a blank page when no Vite server runs.
+# xai-grok-pager-bin desktop-bundle feature turns this on for installers.
+custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
 agent-client-protocol = { workspace = true }

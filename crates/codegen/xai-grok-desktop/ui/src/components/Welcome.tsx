@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../hooks/useI18n";
 import type { Translate } from "../lib/i18n";
-import { Rocket, Sparkles } from "./Icons";
+import { GrokMark, Rocket } from "./Icons";
 
 // Total length of the launch: ignition morph, ascent, then the cover fades and
 // the workspace shows through.
@@ -117,7 +117,7 @@ export function Welcome({
       <div className="welcome-inner">
         <div className="welcome-craft" aria-hidden="true">
           <div className="welcome-orb">
-            <Sparkles size={44} strokeWidth={1.25} />
+            <GrokMark size={64} />
           </div>
           <div className="welcome-rocket">
             <Rocket size={104} strokeWidth={1.15} />

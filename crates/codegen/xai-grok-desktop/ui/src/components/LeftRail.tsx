@@ -7,11 +7,11 @@ import {
   Cpu,
   Folder,
   Gauge,
+  GrokMark,
   Pencil,
   Plus,
   Search,
   Settings,
-  Sparkles,
   Trash,
 } from "./Icons";
 
@@ -222,7 +222,7 @@ export function LeftRail({
         title="grok desktop"
       >
         <span className="rail-logo" aria-hidden="true">
-          <Sparkles size={16} />
+          <GrokMark size={22} />
         </span>
         <span className="rail-brand-text">
           <span className="rail-brand-name">grok build</span>

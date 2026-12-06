@@ -132,6 +132,11 @@ local-workspace = ["xai-grok-pager/local-workspace"]
 # bin `grok-desktop`. Off by default — this is the only switch that pulls the
 # GUI toolkit into a build.
 desktop = ["dep:xai-grok-desktop", "xai-grok-desktop/webview"]
+# Shippable desktop artifact. Adds tauri/custom-protocol on top of desktop, so
+# the webview loads the assets baked into the exe instead of the Vite dev
+# server. Debug/HMR builds and the e2e harness keep using plain desktop;
+# installers, zips and anything handed to a user must use desktop-bundle.
+desktop-bundle = ["desktop", "xai-grok-desktop/custom-protocol"]
 # Test-only, prod-inert seam: lets the e2e harness install a TEST-signed managed-policy key the
 # spawned pager trusts. Double locked out of production: absent from `default`, `default-bazel`, and
 # `release-dist`, and the install hook is additionally gated on `debug_assertions` (off in shipped

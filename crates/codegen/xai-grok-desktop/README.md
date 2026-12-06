@@ -9,8 +9,17 @@ CLI 已有的那套，桌面端只负责界面。
 ```sh
 pnpm --dir crates/codegen/xai-grok-desktop/ui install
 pnpm --dir crates/codegen/xai-grok-desktop/ui build   # dist/ 不进版本库，必须先构建
+# 开发（webview 加载 http://localhost:5173，配合 pnpm dev 才有热更新）
 cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
+# 可分发产物（webview 加载编进 exe 的 ui/dist）
+cargo build -p xai-grok-pager-bin --features desktop-bundle --release --bins
 ```
+
+**`desktop` 与 `desktop-bundle` 的区别很关键**：Tauri 用 `tauri::is_dev()`（即 `tauri`
+crate 有没有开 `custom-protocol`）在编译期决定去拉 devUrl 还是用内嵌资源。直接用
+`--release --features desktop` 编出来的 exe 会去连 `localhost:5173`，没有 Vite 时是白屏 ——
+这个坑真踩过（安装到机器上才发现在转圈）。现在 `run()` 里加了闸门：非 debug 构建若仍是
+dev 模式，启动直接报错说明要换 `desktop-bundle`，不会再静默白屏。
 
 产物是 `target/debug/grok-desktop.exe`。运行时需要一个 grok 可执行文件来拉起 leader，查找顺序：
 `GROK_DESKTOP_GROK_BIN` → 自身名为 grok → 同级目录（`grok.exe` / `grok` /
@@ -86,6 +95,9 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 - `ui/src/lib/i18n.ts`：界面文案的中英双语字典与 `t()`，语言选择存
   `localStorage["grok.desktop.lang"]`（默认跟随系统），设置面板里可切换。
   只译本仓的 chrome，agent 输出与会话标题原样显示，见 `design/i18n.md`。
+- `icons/source.svg` + `ui/src/lib/brand.ts`：品牌标。图形是官方 @grok 头像的
+  矢量描摹（黑底方块 + 白色 Ø），同一份坐标两处各存一份；网页里的 `<GrokMark>`
+  与窗口/安装包图标都来自它，见 `design/packaging.md` 第 5 节。
 - `design/`：设计稿与工程笔记。
 
 ## 文档索引
@@ -110,7 +122,7 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 1. 代码签名：证书到位后 `certificateThumbprint` 与 `signCommand` 二选一；
    Authenticode 必须在 bundle 步内完成。自动更新**已取消**（2026-12-06），
    不再接 `tauri-plugin-updater`，发版走手工分发 setup.exe + 绿色 zip。
-2. 打包：MSI 冒烟、图标、`grok` 可执行文件按 Apache-2.0 NOTICE 分发。
+2. 打包：MSI 提升权限真装冒烟；图标已换成 @grok 头像的描摹（`icons/source.svg`）。
 3. 体验：界面已支持中英双语（见 `design/i18n.md`），剩余的是更多语言与文档站；
    401 / 限流 / leader 不可达已有分类提示与 `grok login` 动作，见 `src/errors.rs`
    与 `components/NoticeBar.tsx`。

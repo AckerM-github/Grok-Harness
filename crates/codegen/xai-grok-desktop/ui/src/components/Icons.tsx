@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { GROK_MARK_PATH, GROK_MARK_VIEWBOX } from "../lib/brand";
+
 interface IconProps {
   size?: number;
   className?: string;
@@ -26,6 +28,22 @@ function Svg({
       aria-hidden="true"
     >
       {children}
+    </svg>
+  );
+}
+
+/** The grok brand mark: traced from the official @grok avatar, filled with currentColor. */
+export function GrokMark({ size = 16, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={GROK_MARK_VIEWBOX}
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d={GROK_MARK_PATH} fillRule="evenodd" />
     </svg>
   );
 }
