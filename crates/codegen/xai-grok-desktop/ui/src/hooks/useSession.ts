@@ -103,8 +103,13 @@ export function useSession(): SessionController {
     }
   }, [state.running, state.sessionId, refreshSessions]);
 
+  // Every open/new bumps this. A load_session that started earlier and only
+  // resolves later must not paint its transcript over the newer choice.
+  const openSeqRef = useRef(0);
+
   const newSession = useCallback(
     async (cwd: string) => {
+      openSeqRef.current += 1;
       dispatch({ type: "reset" });
       try {
         await bridge.newSession(cwd);
@@ -147,12 +152,19 @@ export function useSession(): SessionController {
       // before it returns, and those updates must land on the new session. The
       // roster title is seeded here because a replay does not resend
       // `session_info_update` when the session was already titled.
+      const seq = openSeqRef.current + 1;
+      openSeqRef.current = seq;
       dispatch({ type: "reset", title: row.title ?? "New session" });
       try {
         await bridge.loadSession(row.sessionId, row.cwd || undefined);
       } catch (error) {
         console.warn("[bridge] load_session failed", error);
         return false;
+      }
+      if (seq !== openSeqRef.current) {
+        // A newer session was opened (or started) while this replay was in
+        // flight; its transcript already owns the screen.
+        return true;
       }
       dispatch({
         type: "session-opened",

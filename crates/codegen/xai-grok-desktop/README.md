@@ -93,6 +93,8 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 | `design/permissions.md` | `session/request_permission` 的 option 语义、三个按钮的映射、卡片三态 |
 | `design/sessions.md` | 会话 roster/attach、改名与删除的 wire 规则、reload 陷阱 |
 | `design/reasoning-effort.md` | `configOptions` 里的思考等级：wire 形态、自定义模型菜单、reload 缓存、Vite 旧模块坑 |
+| `e2e/README.md` | CDP e2e harness：场景、启动方式、mock 模型配置、PASS/FAIL markers |
+| `design/signing-and-updates.md` | Windows 签名三方案（Azure Artifact Signing / OV·EV / 自签名）、updater 链路与 latest.json、本地自签名测试、CI 轮廓与决策表 |
 
 ## 下一步
 
