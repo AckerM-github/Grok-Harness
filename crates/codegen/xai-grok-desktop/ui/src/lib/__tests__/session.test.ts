@@ -342,6 +342,38 @@ describe("sessionReducer reset and roster", () => {
     expect(reset.tokensUsed).toBeNull();
     expect(reset.title).toBe("New session");
   });
+
+  it("adopts the roster title for the attached session", () => {
+    let state = bootstrapped();
+    expect(state.title).toBe("New session");
+
+    state = sessionReducer(state, {
+      type: "sessions",
+      rows: [
+        {
+          sessionId: SESSION_ID,
+          title: "Renamed in the rail",
+          cwd: CWD,
+          activity: "idle",
+        },
+      ],
+    });
+
+    expect(state.title).toBe("Renamed in the rail");
+  });
+
+  it("keeps a live title when the roster row has none yet", () => {
+    let state = applyEvents(
+      bootstrapped(),
+      updateEvent({ sessionUpdate: "session_info_update", title: "Live title" }),
+    );
+    state = sessionReducer(state, {
+      type: "sessions",
+      rows: [{ sessionId: SESSION_ID, cwd: CWD, activity: "working" }],
+    });
+
+    expect(state.title).toBe("Live title");
+  });
 });
 
 describe("sessionReducer plan and command catalogue", () => {
@@ -398,3 +430,65 @@ describe("sessionReducer plan and command catalogue", () => {
     expect(state.commands[1].hint).toBeUndefined();
   });
 });
+
+describe("sessionReducer rename and delete", () => {
+  const rows: SessionRow[] = [
+    { sessionId: SESSION_ID, title: "First", cwd: CWD, activity: "idle", resident: true },
+    { sessionId: "session-2", title: "Second", cwd: CWD, activity: "idle", resident: true },
+  ];
+
+  it("renames the current session and its roster row", () => {
+    let state = sessionReducer(bootstrapped(), { type: "sessions", rows });
+    state = sessionReducer(state, {
+      type: "session-renamed",
+      sessionId: SESSION_ID,
+      title: "  Renamed  ",
+    });
+
+    expect(state.title).toBe("  Renamed  ");
+    expect(state.sessions.find((row) => row.sessionId === SESSION_ID)?.title).toBe(
+      "  Renamed  ",
+    );
+    expect(state.sessions.find((row) => row.sessionId === "session-2")?.title).toBe(
+      "Second",
+    );
+  });
+
+  it("removes a deleted row and keeps the attached session", () => {
+    let state = sessionReducer(bootstrapped(), { type: "sessions", rows });
+    state = sessionReducer(state, {
+      type: "session-deleted",
+      sessionId: "session-2",
+    });
+
+    expect(state.sessions.map((row) => row.sessionId)).toEqual([SESSION_ID]);
+    expect(state.sessionId).toBe(SESSION_ID);
+    expect(state.connection).toBe("ready");
+  });
+
+  it("detaches and clears the transcript when the current session is deleted", () => {
+    let state = applyEvents(
+      sessionReducer(bootstrapped(), { type: "sessions", rows }),
+      updateEvent({
+        sessionUpdate: "agent_message_chunk",
+        messageId: "mock-agent",
+        content: { type: "text", text: "hello" },
+      }),
+    );
+    expect(state.items.length).toBeGreaterThan(0);
+
+    state = sessionReducer(state, {
+      type: "session-deleted",
+      sessionId: SESSION_ID,
+    });
+
+    expect(state.sessionId).toBeNull();
+    expect(state.title).toBe("New session");
+    expect(state.items).toEqual([]);
+    expect(state.tokensUsed).toBeNull();
+    expect(state.sessions.map((row) => row.sessionId)).toEqual(["session-2"]);
+    // The process-wide connection survives a session teardown.
+    expect(state.connection).toBe("ready");
+  });
+});
+

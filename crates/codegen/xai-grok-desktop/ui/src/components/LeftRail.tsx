@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { formatTokens } from "../lib/format";
 import type { SessionRow } from "../lib/session";
-import { Cpu, Folder, Gauge, Plus, Search, Settings, Sparkles } from "./Icons";
+import {
+  Cpu,
+  Folder,
+  Gauge,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  Trash,
+} from "./Icons";
 
 function shortPath(path: string | null): string {
   if (path === null || path.length === 0) {
@@ -75,6 +85,8 @@ export function LeftRail({
   tokensUsed,
   onNewSession,
   onOpenSession,
+  onRenameSession,
+  onDeleteSession,
   onOpenSettings,
   onOpenWelcome,
 }: {
@@ -87,22 +99,87 @@ export function LeftRail({
   tokensUsed: number | null;
   onNewSession: () => void;
   onOpenSession: (row: SessionRow) => void;
+  onRenameSession: (
+    sessionId: string,
+    title: string,
+    cwd?: string,
+  ) => Promise<string | null>;
+  onDeleteSession: (row: SessionRow) => Promise<string | null>;
   onOpenSettings: () => void;
   onOpenWelcome: () => void;
 }) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Escape unmounts the input, which also fires blur: remember that the
+  // pending blur must not turn into a commit.
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
       }
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        target?.isContentEditable === true
+      ) {
+        return;
+      }
+      // Ctrl K belongs to the command palette; "/" is the quick filter.
+      event.preventDefault();
+      searchRef.current?.focus();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const beginRename = (row: SessionRow) => {
+    setError(null);
+    setConfirmingId(null);
+    setEditingId(row.sessionId);
+    setDraft(row.title ?? "");
+    cancelledRef.current = false;
+  };
+
+  const commitRename = async (row: SessionRow) => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    const next = draft.trim();
+    setEditingId(null);
+    if (next.length === 0 || next === (row.title ?? "")) {
+      return;
+    }
+    setBusyId(row.sessionId);
+    const failure = await onRenameSession(
+      row.sessionId,
+      next,
+      row.cwd.length > 0 ? row.cwd : undefined,
+    );
+    setBusyId(null);
+    if (failure !== null) {
+      setError(failure);
+    }
+  };
+
+  const confirmDelete = async (row: SessionRow) => {
+    setConfirmingId(null);
+    setBusyId(row.sessionId);
+    const failure = await onDeleteSession(row);
+    setBusyId(null);
+    if (failure !== null) {
+      setError(failure);
+    }
+  };
 
   const now = Date.now();
   const normalized = query.trim().toLowerCase();
@@ -165,7 +242,7 @@ export function LeftRail({
           placeholder="Search sessions"
           aria-label="Search sessions"
         />
-        <kbd>Ctrl K</kbd>
+        <kbd>/</kbd>
       </div>
 
       <div className="session-list">
@@ -174,24 +251,99 @@ export function LeftRail({
             <div className="session-group-label">{group.label}</div>
             {group.rows.map((row) => {
               const active = row.sessionId === currentSessionId;
+              const editing = editingId === row.sessionId;
+              const confirming = confirmingId === row.sessionId;
+              const busy = busyId === row.sessionId;
               return (
-                <button
-                  type="button"
+                <div
                   key={row.sessionId}
-                  className={`session-row${active ? " session-active" : ""}`}
-                  onClick={() => onOpenSession(row)}
-                  title={`${row.title ?? row.sessionId}\n${row.cwd}`}
+                  className={`session-row${active ? " session-active" : ""}${busy ? " session-row-busy" : ""}`}
                 >
-                  <span
-                    className={`session-dot${row.activity === "working" ? " session-dot-busy" : ""}`}
-                  />
-                  <span className="session-title">
-                    {row.title ?? row.sessionId}
-                  </span>
-                  <span className="session-time">
-                    {active ? "now" : ageLabel(row.lastChangeUnixMs, now)}
-                  </span>
-                </button>
+                  {editing ? (
+                    <input
+                      className="session-rename"
+                      value={draft}
+                      autoFocus
+                      onChange={(event) => setDraft(event.target.value)}
+                      onBlur={() => void commitRename(row)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          event.currentTarget.blur();
+                        } else if (event.key === "Escape") {
+                          event.preventDefault();
+                          cancelledRef.current = true;
+                          setEditingId(null);
+                        }
+                      }}
+                      aria-label="Session title"
+                    />
+                  ) : confirming ? (
+                    <div className="session-confirm">
+                      <span className="session-confirm-text">
+                        Delete this session?
+                      </span>
+                      <button
+                        type="button"
+                        className="session-confirm-yes"
+                        onClick={() => void confirmDelete(row)}
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="session-confirm-no"
+                        onClick={() => setConfirmingId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="session-open"
+                        onClick={() => onOpenSession(row)}
+                        onDoubleClick={() => beginRename(row)}
+                        title={`${row.title ?? row.sessionId}\n${row.cwd}`}
+                      >
+                        <span
+                          className={`session-dot${row.activity === "working" ? " session-dot-busy" : ""}`}
+                        />
+                        <span className="session-title">
+                          {row.title ?? row.sessionId}
+                        </span>
+                        <span className="session-time">
+                          {busy ? "…" : active ? "now" : ageLabel(row.lastChangeUnixMs, now)}
+                        </span>
+                      </button>
+                      <span className="session-actions">
+                        <button
+                          type="button"
+                          className="session-action"
+                          onClick={() => beginRename(row)}
+                          title="Rename session"
+                          aria-label={`Rename ${row.title ?? row.sessionId}`}
+                        >
+                          <Pencil size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          className="session-action session-action-danger"
+                          onClick={() => {
+                            setError(null);
+                            setEditingId(null);
+                            setConfirmingId(row.sessionId);
+                          }}
+                          title="Delete session"
+                          aria-label={`Delete ${row.title ?? row.sessionId}`}
+                        >
+                          <Trash size={11} />
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -201,6 +353,11 @@ export function LeftRail({
         ) : null}
         {groups.length === 0 && normalized.length === 0 ? (
           <div className="session-empty">No session yet - start one above.</div>
+        ) : null}
+        {error !== null ? (
+          <div className="session-error" role="alert">
+            {error}
+          </div>
         ) : null}
       </div>
 

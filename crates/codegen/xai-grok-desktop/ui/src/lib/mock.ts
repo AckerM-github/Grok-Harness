@@ -25,7 +25,7 @@ const MOCK_FILES: FileHit[] = [
   },
 ];
 
-const TITLE = "Refactor ACP transport layer";
+let TITLE = "Refactor ACP transport layer";
 const USER_TEXT =
   "把 stdio 的分帧抽成独立 transport，别再用 BufReader 逐行拼 buffer，Windows 上会有半包。顺便补一个半包场景的测试。";
 const THOUGHT_TEXT =
@@ -468,6 +468,24 @@ export function createMockBridge(): Bridge {
               },
             ];
       return Promise.resolve(rows);
+    },
+
+    renameSession(targetSessionId, title) {
+      if (targetSessionId === sessionId) {
+        TITLE = title;
+        emit("acp:update", {
+          sessionId,
+          update: { sessionUpdate: "session_info_update", title },
+        });
+      }
+      return Promise.resolve();
+    },
+
+    deleteSession(targetSessionId) {
+      if (targetSessionId === sessionId) {
+        sessionId = "";
+      }
+      return Promise.resolve();
     },
 
     loadSession(targetSessionId, cwd) {

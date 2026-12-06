@@ -131,6 +131,8 @@ pub fn run() -> anyhow::Result<()> {
         .invoke_handler(tauri::generate_handler![
             new_session,
             list_sessions,
+            rename_session,
+            delete_session,
             load_session,
             search_files,
             set_model,
@@ -589,6 +591,48 @@ async fn list_sessions(state: State<'_, AppState>) -> Result<Value, String> {
         .map_err(|error| format!("{error:#}"))?;
     serde_json::to_value(sessions)
         .map_err(|error| format!("failed to serialise the session roster: {error:#}"))
+}
+
+/// Rename a session from the left rail.
+///
+/// The leader persists the title and broadcasts `session_summary_generated` for
+/// a session it is hosting, so the roster row is refreshed after this returns
+/// rather than being patched locally only.
+#[tauri::command]
+async fn rename_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    title: String,
+    cwd: Option<String>,
+) -> Result<(), String> {
+    let client = state.client().await?;
+    client
+        .rename_session(&session_id, &title, cwd.as_deref())
+        .await
+        .map_err(|error| format!("{error:#}"))?;
+    Ok(())
+}
+
+/// Delete a session and its stored history from the left rail.
+#[tauri::command]
+async fn delete_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    cwd: Option<String>,
+) -> Result<(), String> {
+    let client = state.client().await?;
+    client
+        .delete_session(&session_id, cwd.as_deref())
+        .await
+        .map_err(|error| format!("{error:#}"))?;
+    // The slot feeds the post-reload replay: leaving a deleted session in it
+    // would make every Ctrl+R resurrect the id in the webview and rewrite it
+    // into the restore pointer.
+    let mut slot = state.session()?;
+    if slot.session_id.as_deref() == Some(session_id.as_str()) {
+        *slot = SessionSlot::default();
+    }
+    Ok(())
 }
 
 /// Search the workspace for the composer's `@` reference picker.

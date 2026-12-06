@@ -31,6 +31,14 @@ export interface SessionController {
   refreshSessions: () => Promise<void>;
   /** Attach this window to an existing session; the leader replays history. */
   openSession: (row: SessionRow) => Promise<boolean>;
+  /** Persist a new title for a session; resolves to an error message or null. */
+  renameSession: (
+    sessionId: string,
+    title: string,
+    cwd?: string,
+  ) => Promise<string | null>;
+  /** Delete a session and its transcript; resolves to an error message or null. */
+  deleteSession: (row: SessionRow) => Promise<string | null>;
   sendPrompt: (text: string, images?: PromptImage[]) => Promise<void>;
   /** Switch the session's model; followers pick it up via `model_changed`. */
   setModel: (modelId: string) => Promise<void>;
@@ -108,9 +116,12 @@ export function useSession(): SessionController {
   // One restore attempt per window: a remembered session that is no longer in
   // the roster is simply forgotten, and a later "New session" wins.
   const restoredRef = useRef(false);
+  // Sessions deleted from this window must never be written back to the restore
+  // pointer by a late render effect, and must never be reopened on reload.
+  const deletedRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (state.sessionId === null) {
+    if (state.sessionId === null || deletedRef.current.has(state.sessionId)) {
       return;
     }
     try {
@@ -146,6 +157,50 @@ export function useSession(): SessionController {
     [bridge, state.sessionId],
   );
 
+  const renameSession = useCallback(
+    async (sessionId: string, title: string, cwd?: string) => {
+      const trimmed = title.trim();
+      if (trimmed.length === 0) {
+        return null;
+      }
+      try {
+        await bridge.renameSession(sessionId, trimmed, cwd);
+      } catch (error) {
+        console.warn("[bridge] rename_session failed", error);
+        return error instanceof Error ? error.message : String(error);
+      }
+      dispatch({ type: "session-renamed", sessionId, title: trimmed });
+      void refreshSessions();
+      return null;
+    },
+    [bridge, refreshSessions],
+  );
+
+  const deleteSession = useCallback(
+    async (row: SessionRow) => {
+      try {
+        await bridge.deleteSession(row.sessionId, row.cwd || undefined);
+      } catch (error) {
+        console.warn("[bridge] delete_session failed", error);
+        return error instanceof Error ? error.message : String(error);
+      }
+      deletedRef.current.add(row.sessionId);
+      dispatch({ type: "session-deleted", sessionId: row.sessionId });
+      if (row.sessionId === state.sessionId) {
+        // Forget the restore pointer, otherwise the next launch would try to
+        // reopen a session the leader no longer has.
+        try {
+          window.localStorage.removeItem(LAST_SESSION_STORAGE_KEY);
+        } catch {
+          // Ignore: the roster lookup would drop the stale id anyway.
+        }
+      }
+      void refreshSessions();
+      return null;
+    },
+    [bridge, refreshSessions, state.sessionId],
+  );
+
   useEffect(() => {
     if (
       restoredRef.current ||
@@ -163,6 +218,14 @@ export function useSession(): SessionController {
       remembered = null;
     }
     if (remembered === null) {
+      return;
+    }
+    if (deletedRef.current.has(remembered)) {
+      try {
+        window.localStorage.removeItem(LAST_SESSION_STORAGE_KEY);
+      } catch {
+        // Ignore: the id is dead for this window either way.
+      }
       return;
     }
     const row = state.sessions.find((item) => item.sessionId === remembered);
@@ -312,6 +375,8 @@ export function useSession(): SessionController {
     newSession,
     refreshSessions,
     openSession,
+    renameSession,
+    deleteSession,
     sendPrompt,
     setModel,
     setMode,

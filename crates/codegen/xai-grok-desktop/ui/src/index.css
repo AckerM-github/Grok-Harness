@@ -446,18 +446,145 @@ button {
   height: 31px;
   display: flex;
   align-items: center;
-  gap: 7px;
   margin-bottom: 1px;
-  padding: 0 8px 0 9px;
   border: 1px solid transparent;
   border-radius: 6px;
-  background: none;
   color: #9ba2b6;
-  font-family: inherit;
   font-size: 12px;
+  overflow: hidden;
+}
+
+.session-open {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 9px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Rename and delete live behind a hover reveal: the row itself stays a plain
+   open-session target. */
+.session-actions {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 2px;
+  padding-left: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+  background: linear-gradient(
+    90deg,
+    rgba(20, 23, 34, 0) 0%,
+    rgba(20, 23, 34, 0.92) 30%,
+    rgba(20, 23, 34, 0.98) 100%
+  );
+}
+
+.session-row:hover .session-actions,
+.session-row:focus-within .session-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.session-row:hover .session-time,
+.session-row:focus-within .session-time {
+  opacity: 0;
+}
+
+.session-action {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #7d849a;
+  cursor: pointer;
+}
+
+.session-action:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+.session-action-danger:hover {
+  background: rgba(224, 103, 122, 0.14);
+  color: #e88b98;
+}
+
+.session-rename {
+  flex: 1;
+  min-width: 0;
+  height: 23px;
+  margin: 0 5px;
+  padding: 0 6px;
+  border: 1px solid rgba(141, 129, 221, 0.55);
+  border-radius: 4px;
+  background: #10121a;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(141, 129, 221, 0.12);
+}
+
+.session-confirm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px 0 9px;
+}
+
+.session-confirm-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #cfd3e2;
+  font-size: 11px;
+}
+
+.session-confirm-yes,
+.session-confirm-no {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.session-confirm-yes {
+  border-color: rgba(224, 103, 122, 0.45);
+  background: rgba(224, 103, 122, 0.14);
+  color: #f0a3ae;
+}
+
+.session-confirm-yes:hover {
+  background: rgba(224, 103, 122, 0.22);
+}
+
+.session-confirm-no:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
 }
 
 .session-row:hover {
@@ -522,6 +649,18 @@ button {
   font-size: 11px;
   line-height: 1.5;
   color: var(--muted);
+}
+
+.session-error {
+  margin: 10px 8px 0;
+  padding: 7px 8px;
+  border: 1px solid rgba(224, 103, 122, 0.35);
+  border-radius: 6px;
+  background: rgba(224, 103, 122, 0.08);
+  color: #e8a2ac;
+  font-size: 11px;
+  line-height: 1.45;
+  word-break: break-word;
 }
 
 .sessions-foot {

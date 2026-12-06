@@ -18,6 +18,8 @@ export default function App() {
     state,
     newSession,
     openSession,
+    renameSession,
+    deleteSession,
     sendPrompt,
     setModel,
     setMode,
@@ -89,6 +91,8 @@ export default function App() {
           tokensUsed={state.tokensUsed}
           onNewSession={startSession}
           onOpenSession={(row) => void openSession(row)}
+          onRenameSession={renameSession}
+          onDeleteSession={deleteSession}
           onOpenSettings={settings.openPanel}
           onOpenWelcome={() => setWelcome(true)}
         />

@@ -1118,6 +1118,8 @@ export type SessionAction =
   | { type: "permission-dismissed"; requestId: RequestId }
   | { type: "cancel" }
   | { type: "sessions"; rows: SessionRow[] }
+  | { type: "session-renamed"; sessionId: string; title: string }
+  | { type: "session-deleted"; sessionId: string }
   | { type: "notice"; notice: SessionNotice }
   | { type: "notice-dismissed" }
   | { type: "notice-retrying" }
@@ -1150,8 +1152,49 @@ export function sessionReducer(
         ? state
         : { ...state, title: action.title };
 
-    case "sessions":
-      return { ...state, sessions: action.rows };
+    case "sessions": {
+      // The roster is the persisted truth: after a reload the slot replay sets
+      // the session id without resending its title, so adopt the row's name.
+      const current =
+        state.sessionId === null
+          ? undefined
+          : action.rows.find((row) => row.sessionId === state.sessionId);
+      const title =
+        current !== undefined && current.title !== undefined && current.title.length > 0
+          ? current.title
+          : state.title;
+      return { ...state, sessions: action.rows, title };
+    }
+
+    case "session-renamed":
+      // Patch the row optimistically; the roster refresh the caller schedules
+      // afterwards is what makes the new title survive a reload.
+      return {
+        ...state,
+        title: state.sessionId === action.sessionId ? action.title : state.title,
+        sessions: state.sessions.map((row) =>
+          row.sessionId === action.sessionId
+            ? { ...row, title: action.title }
+            : row,
+        ),
+      };
+
+    case "session-deleted": {
+      const sessions = state.sessions.filter(
+        (row) => row.sessionId !== action.sessionId,
+      );
+      if (state.sessionId !== action.sessionId) {
+        return { ...state, sessions };
+      }
+      // Deleting the open session leaves the window on an empty workspace;
+      // the connection is process-wide and stays ready.
+      return {
+        ...createInitialState(),
+        connection: state.connection,
+        connectionDetail: state.connectionDetail,
+        sessions,
+      };
+    }
 
     case "notice":
       // A new failure supersedes the previous banner: stacking them would push

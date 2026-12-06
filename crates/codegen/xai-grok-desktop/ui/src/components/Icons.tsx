@@ -233,6 +233,15 @@ export function Pencil({ size, className, strokeWidth }: IconProps) {
   );
 }
 
+export function Trash({ size, className, strokeWidth }: IconProps) {
+  return (
+    <Svg size={size} className={className} strokeWidth={strokeWidth}>
+      <path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.5 7" />
+      <path d="M10.2 11v5.6M13.8 11v5.6" />
+    </Svg>
+  );
+}
+
 export function BookOpen({ size, className, strokeWidth }: IconProps) {
   return (
     <Svg size={size} className={className} strokeWidth={strokeWidth}>

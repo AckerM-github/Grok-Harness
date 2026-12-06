@@ -61,6 +61,10 @@ export interface Bridge {
    * transcript as session updates, so the UI fills in from events.
    */
   loadSession(sessionId: string, cwd?: string): Promise<void>;
+  /** Persist a new title for a session; the leader broadcasts it to every client. */
+  renameSession(sessionId: string, title: string, cwd?: string): Promise<void>;
+  /** Delete a session together with its stored transcript. */
+  deleteSession(sessionId: string, cwd?: string): Promise<void>;
   /** Switch the session's model; the leader broadcasts it to every client. */
   setModel(sessionId: string, modelId: string): Promise<void>;
   /** Switch the ACP session mode (`default` / `plan` / `ask`). */
@@ -257,6 +261,14 @@ function createTauriBridge(): Bridge {
 
     async loadSession(sessionId, cwd) {
       await invokeCommand("load_session", { sessionId, cwd });
+    },
+
+    async renameSession(sessionId, title, cwd) {
+      await invokeCommand("rename_session", { sessionId, title, cwd });
+    },
+
+    async deleteSession(sessionId, cwd) {
+      await invokeCommand("delete_session", { sessionId, cwd });
     },
 
     async setModel(sessionId, modelId) {

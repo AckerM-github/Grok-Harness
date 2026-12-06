@@ -254,6 +254,40 @@ impl AcpClient {
         serde_json::from_value(sessions).context("unexpected session roster shape")
     }
 
+    /// Rename a session (`x.ai/session/rename`).
+    ///
+    /// The title is persisted with the session, and a session the leader is
+    /// currently hosting also gets a `session_summary_generated` broadcast, so
+    /// every open window updates without reloading the transcript.
+    pub async fn rename_session(
+        &self,
+        session_id: &str,
+        title: &str,
+        cwd: Option<&str>,
+    ) -> Result<Value> {
+        let mut params = json!({"sessionId": session_id, "title": title});
+        if let Some(cwd) = cwd {
+            params["cwd"] = json!(cwd);
+        }
+        self.call("_x.ai/session/rename", params)
+            .await
+            .context("x.ai/session/rename failed")
+    }
+
+    /// Delete a session and its stored history (`x.ai/session/delete`).
+    ///
+    /// The leader tears down a live actor before touching disk, so this is safe
+    /// while the session is open here or in the TUI.
+    pub async fn delete_session(&self, session_id: &str, cwd: Option<&str>) -> Result<Value> {
+        let mut params = json!({"sessionId": session_id});
+        if let Some(cwd) = cwd {
+            params["cwd"] = json!(cwd);
+        }
+        self.call("_x.ai/session/delete", params)
+            .await
+            .context("x.ai/session/delete failed")
+    }
+
     /// Switch the model of an existing session.
     ///
     /// The leader broadcasts the switch to every client subscribed to the
