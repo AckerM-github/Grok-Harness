@@ -3166,3 +3166,78 @@ button {
   line-height: 1.4;
 }
 
+/* ------------------------------------------------------------------ */
+/* Local shell: terminal tabs and the xterm pane (append-only)         */
+/* ------------------------------------------------------------------ */
+
+.inspector-term-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.inspector-term-tab {
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #6d748a;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.inspector-term-tab:hover {
+  color: #cfd4e2;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.inspector-term-tab.is-active {
+  border-color: var(--line);
+  background: rgba(141, 129, 221, 0.16);
+  color: var(--accent-hi);
+}
+
+.inspector-term-cwd {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: #5f667a;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-term-hidden {
+  display: none;
+}
+
+.inspector-shell {
+  height: 240px;
+  margin-top: 8px;
+  overflow: hidden;
+  padding: 6px 4px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0b0d14;
+}
+
+.terminal-pane {
+  width: 100%;
+  height: 100%;
+}
+
+.terminal-pane .xterm {
+  height: 100%;
+}
+
+.terminal-pane .xterm-viewport {
+  border-radius: 4px;
+}
+

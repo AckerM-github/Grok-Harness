@@ -150,6 +150,7 @@ export default function App() {
           changedFiles={state.changedFiles}
           tokensUsed={state.tokensUsed}
           items={state.items}
+          workspace={workspace}
         />
       </div>
       {settings.open ? (

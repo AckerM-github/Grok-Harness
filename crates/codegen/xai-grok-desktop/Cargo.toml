@@ -28,6 +28,7 @@ webview = ["dep:tauri", "dep:tauri-plugin-dialog"]
 agent-client-protocol = { workspace = true }
 anyhow = { workspace = true }
 futures = { workspace = true }
+portable-pty = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

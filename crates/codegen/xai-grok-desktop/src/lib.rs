@@ -12,6 +12,7 @@ pub mod errors;
 pub mod files;
 pub mod frame;
 pub mod leader;
+pub mod pty;
 pub mod settings;
 #[cfg(feature = "webview")]
 pub mod tauri_app;

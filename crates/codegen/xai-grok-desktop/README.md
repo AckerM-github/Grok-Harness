@@ -69,6 +69,10 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
   事件抽象成 `AcpEvent::Update | Request | Resolved | Disconnected`。
 - `src/settings.rs`：只读配置快照（`config.toml` 的模型表、`auth.json` 有无、
   工作区记忆），api_key 只判空不回显。
+- `src/pty.rs`：右栏 Shell 页签的本地 PTY（`portable-pty` + ConPTY），
+  `pty_open` / `pty_write` / `pty_resize` / `pty_close` 四个命令，
+  事件 `pty:data` / `pty:exit`，读线程 8 KiB 一块，退出即回收会话。
+  注意这是桌面端自己的 shell，与 ACP 无关：grok 还没实现 `terminal/*`。
 - `src/tauri_app.rs`：Tauri 外壳与命令（`new_session` `prompt` `answer` `cancel`
   `set_model` `set_mode` `set_config_option` `list_sessions` `rename_session`
   `delete_session` `read_settings` `set_workspace` `pick_workspace` `open_config`
@@ -77,7 +81,8 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
   `acp:update` / `acp:request` / `acp:resolved`。
 - `ui/`：Vite + React 19 + Tailwind 4 前端，三栏界面、命令面板（Ctrl K）、
   会话模式（Ctrl Shift P）、模型选择、reasoning effort 选择、权限卡、终端面板、
-  会话搜索（`/`）/重命名/删除。
+  会话搜索（`/`）/重命名/删除。终端面板分两页：Agent 是 agent 命令的只读镜像，
+  Shell 是一个可交互的 PowerShell（xterm.js 6）。
 - `design/`：设计稿与工程笔记。
 
 ## 文档索引
@@ -98,7 +103,9 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 
 ## 下一步
 
-1. P2：文件树 + diff 视图（读 `tool_call_update` 的 `rawInput`/`content`）。
-2. 真实 PTY 面板（`terminal/create` 这套 ACP 客户端方法 grok 还没实现，
-   先沿用右侧只读输出）。
-3. 打包：`tauri build`、图标、签名；`grok` 可执行文件按 Apache-2.0 NOTICE 分发。
+1. 自动更新：把 `design/signing-and-updates.md` §8 的 patch 应用到
+   `tauri.conf.json` / `Cargo.toml` / `capabilities/default.json`，再用自签证书 +
+   本地 `latest.json` 走一遍 updater 回环。
+2. 代码签名：证书到位后 `certificateThumbprint` 与 `signCommand` 二选一；
+   Authenticode 必须在 bundle 步内完成，事后补签会让 `.sig` 失效。
+3. 打包：MSI 冒烟、图标、`grok` 可执行文件按 Apache-2.0 NOTICE 分发。

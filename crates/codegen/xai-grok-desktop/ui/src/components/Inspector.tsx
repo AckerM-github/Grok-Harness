@@ -4,7 +4,10 @@ import { fileTotals, latestCommandRun, planProgress } from "../lib/session";
 import { collectDiffFiles } from "../lib/diffs";
 import { formatTokens } from "../lib/format";
 import { DiffPanel } from "./DiffPanel";
+import { TerminalPane } from "./TerminalPane";
 import { Check, FileIcon } from "./Icons";
+
+type TerminalTab = "agent" | "shell";
 
 function PlanRow({ item }: { item: PlanItem }) {
   return (
@@ -28,11 +31,13 @@ export function Inspector({
   changedFiles,
   tokensUsed,
   items,
+  workspace,
 }: {
   plan: PlanItem[];
   changedFiles: ChangedFile[];
   tokensUsed: number | null;
   items: ThreadItem[];
+  workspace: string | null;
 }) {
   const progress = planProgress(plan);
   const run = latestCommandRun(items);
@@ -45,6 +50,18 @@ export function Inspector({
     [changedFiles, items],
   );
   const [selected, setSelected] = useState<number | null>(null);
+  // The agent mirror is the default view; the local shell is only created when
+  // the user asks for it, and then stays mounted so switching back keeps the
+  // scrollback and the live process.
+  const [terminalTab, setTerminalTab] = useState<TerminalTab>("agent");
+  const [shellOpened, setShellOpened] = useState(false);
+
+  const selectTerminalTab = (next: TerminalTab) => {
+    setTerminalTab(next);
+    if (next === "shell") {
+      setShellOpened(true);
+    }
+  };
 
   const openDiff = (path: string) => {
     const index = diffFiles.findIndex((file) => file.path === path);
@@ -145,7 +162,44 @@ export function Inspector({
                   : 0}
           </span>
         </div>
-        <div className="inspector-terminal">
+        <div className="inspector-term-tabs" role="tablist" aria-label="Terminal view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={terminalTab === "agent"}
+            className={
+              "inspector-term-tab" +
+              (terminalTab === "agent" ? " is-active" : "")
+            }
+            onClick={() => selectTerminalTab("agent")}
+          >
+            Agent
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={terminalTab === "shell"}
+            className={
+              "inspector-term-tab" +
+              (terminalTab === "shell" ? " is-active" : "")
+            }
+            onClick={() => selectTerminalTab("shell")}
+          >
+            Shell
+          </button>
+          <span
+            className="inspector-term-cwd"
+            title={workspace ?? "No workspace selected"}
+          >
+            {workspace ?? "no workspace"}
+          </span>
+        </div>
+        <div
+          className={
+            "inspector-terminal" +
+            (terminalTab === "agent" ? "" : " inspector-term-hidden")
+          }
+        >
           {run === null ? (
             <div className="it-dim">
               Terminal output will stream here once the agent runs a command.
@@ -171,6 +225,16 @@ export function Inspector({
             </>
           )}
         </div>
+        {shellOpened ? (
+          <div
+            className={
+              "inspector-shell" +
+              (terminalTab === "shell" ? "" : " inspector-term-hidden")
+            }
+          >
+            <TerminalPane cwd={workspace} />
+          </div>
+        ) : null}
       </section>
     </aside>
     {selected !== null && diffFiles[selected] !== undefined ? (

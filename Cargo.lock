@@ -15574,6 +15574,7 @@ dependencies = [
  "agent-client-protocol",
  "anyhow",
  "futures",
+ "portable-pty",
  "serde",
  "serde_json",
  "tauri",

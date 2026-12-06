@@ -24,6 +24,15 @@ export function asNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+// Command output arrives with the child's own colour codes (Node and npm are
+// the loudest offenders). The mirror is plain text, so drop the escapes
+// instead of rendering them as boxes.
+const ANSI_PATTERN = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+
+export function stripAnsi(text: string): string {
+  return text.replace(ANSI_PATTERN, "");
+}
+
 /** ACP content can be a string, one block, or an array of blocks. */
 export function contentText(content: unknown): string {
   if (typeof content === "string") {
@@ -543,7 +552,7 @@ function parseOutput(update: SessionUpdate, toolKind: string | undefined): strin
     }
   }
 
-  const text = parts.join("\n");
+  const text = stripAnsi(parts.join("\n"));
   if (text.length === 0) {
     return [];
   }

@@ -292,4 +292,16 @@ describe("parseChangedFiles and content diffs", () => {
       { path: "src/stdin_reader.rs", added: 1, removed: 1 },
     ]);
   });
+
+  it("drops the child's colour codes from command output", () => {
+    const parsed = parseToolUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "tool-ansi",
+      kind: "execute",
+      status: "completed",
+      content: [{ type: "content", content: { type: "text", text: "\u001b[33m1\u001b[39m\nplain" } }],
+    });
+
+    expect(parsed.output).toEqual(["1", "plain"]);
+  });
 });

@@ -67,6 +67,9 @@ pub struct AppState {
     session: Mutex<SessionSlot>,
     /// Guards against two connection supervisors racing onto the same socket.
     supervising: AtomicBool,
+    /// Local shells for the right rail's Shell tab. Independent of ACP: these
+    /// are the desktop process's own PTYs.
+    pty: crate::pty::PtyManager,
     app: AppHandle,
 }
 
@@ -117,6 +120,7 @@ pub fn run() -> anyhow::Result<()> {
                 acp_rx,
                 session: Mutex::new(SessionSlot::default()),
                 supervising: AtomicBool::new(false),
+                pty: crate::pty::PtyManager::new(),
                 app: handle.clone(),
             });
             spawn_connect(handle);
@@ -146,7 +150,11 @@ pub fn run() -> anyhow::Result<()> {
             read_settings,
             set_workspace,
             pick_workspace,
-            open_config
+            open_config,
+            pty_open,
+            pty_write,
+            pty_resize,
+            pty_close
         ])
         .run(tauri::generate_context!())
         .map_err(|error| anyhow::anyhow!("tauri runtime failed: {error}"))
@@ -961,6 +969,54 @@ fn open_config() -> Result<Value, String> {
     };
     spawn.map_err(|error| format!("failed to open the config: {error}"))?;
     Ok(json!({ "path": config.to_string_lossy(), "exists": config.is_file() }))
+}
+
+/// Open a local interactive shell in a pseudoterminal and return its id.
+///
+/// The grok agent does not implement ACP `terminal/*`, so this shell belongs to
+/// the desktop process, not to the ACP session: the UI renders it with xterm.js
+/// and talks to these commands only.
+#[tauri::command]
+async fn pty_open(
+    state: State<'_, AppState>,
+    cwd: Option<String>,
+    cols: u16,
+    rows: u16,
+) -> Result<String, String> {
+    let cwd = cwd.as_deref().map(resolve_cwd);
+    state
+        .pty
+        .open(state.app.clone(), cwd, cols, rows)
+        .map_err(|error| format!("{error:#}"))
+}
+
+/// Forward bytes typed into the webview terminal to the shell's stdin.
+#[tauri::command]
+async fn pty_write(state: State<'_, AppState>, id: String, data: String) -> Result<(), String> {
+    state
+        .pty
+        .write(&id, data.as_bytes())
+        .map_err(|error| format!("{error:#}"))
+}
+
+/// Resize the pseudoterminal after the terminal widget was laid out again.
+#[tauri::command]
+async fn pty_resize(
+    state: State<'_, AppState>,
+    id: String,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
+    state
+        .pty
+        .resize(&id, cols, rows)
+        .map_err(|error| format!("{error:#}"))
+}
+
+/// Terminate a shell when its terminal component unmounts.
+#[tauri::command]
+async fn pty_close(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    state.pty.close(&id).map_err(|error| format!("{error:#}"))
 }
 
 /* ------------------------------------------------------------------ */
