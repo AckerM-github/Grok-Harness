@@ -137,6 +137,7 @@ pub fn run() -> anyhow::Result<()> {
             search_files,
             set_model,
             set_mode,
+            set_config_option,
             prompt,
             answer,
             cancel,
@@ -295,6 +296,7 @@ async fn pump_events(app: &AppHandle, client: Arc<AcpClient>) {
         match events.recv().await {
             Ok(AcpEvent::Update { session_id, update }) => {
                 log_tool_updates(&session_id, &update);
+                remember_config_options(app, &session_id, &update);
                 // A provider failure mid-turn (401, 429) arrives as an error on
                 // the update, not as a failed request: surface it as a notice so
                 // the banner can offer a retry instead of leaving the user
@@ -331,6 +333,31 @@ async fn pump_events(app: &AppHandle, client: Arc<AcpClient>) {
             }
             Err(broadcast::error::RecvError::Closed) => break,
         }
+    }
+}
+
+/// Keep the cached `acp:session` payload's `configOptions` current.
+///
+/// A webview reload replays that payload verbatim (see `emit_snapshot`), and the
+/// leader does not resend the option list merely because a window attached. A
+/// stale copy would snap the effort chip back to whatever `session/new` said,
+/// so every `config_option_update` also rewrites the cache.
+fn remember_config_options(app: &AppHandle, session_id: &str, update: &Value) {
+    if update.get("sessionUpdate").and_then(Value::as_str) != Some("config_option_update") {
+        return;
+    }
+    let Some(options) = update.get("configOptions").cloned() else {
+        return;
+    };
+    let state = app.state::<AppState>();
+    let Ok(mut slot) = state.session() else {
+        return;
+    };
+    if slot.session_id.as_deref() != Some(session_id) {
+        return;
+    }
+    if let Some(payload) = slot.payload.as_mut().and_then(Value::as_object_mut) {
+        payload.insert("configOptions".to_string(), options);
     }
 }
 
@@ -564,6 +591,9 @@ async fn new_session(state: State<'_, AppState>, cwd: String) -> Result<Value, S
         if let Some(modes) = created.modes {
             object.insert("modes".to_string(), modes);
         }
+        if let Some(config_options) = created.config_options {
+            object.insert("configOptions".to_string(), config_options);
+        }
     }
 
     {
@@ -706,6 +736,9 @@ async fn load_session(
         if let Some(modes) = loaded.modes {
             object.insert("modes".to_string(), modes);
         }
+        if let Some(config_options) = loaded.config_options {
+            object.insert("configOptions".to_string(), config_options);
+        }
     }
     if let Ok(mut slot) = state.session() {
         slot.payload = Some(payload.clone());
@@ -730,6 +763,25 @@ async fn set_model(
         .set_model(&session_id, &model_id)
         .await
         .map_err(|error| acp_error(&state.app, "session/setModel failed", error))
+}
+
+/// Set a session config option (`reasoning_effort` today).
+///
+/// The leader answers with the full option list and also broadcasts
+/// `config_option_update`, so the composer's chip follows the leader rather
+/// than its own optimistic state.
+#[tauri::command]
+async fn set_config_option(
+    state: State<'_, AppState>,
+    session_id: String,
+    config_id: String,
+    value: String,
+) -> Result<Value, String> {
+    let client = state.client().await?;
+    client
+        .set_config_option(&session_id, &config_id, &value)
+        .await
+        .map_err(|error| acp_error(&state.app, "session/set_config_option failed", error))
 }
 
 /// Switch the active session's mode. Same fan-out rule as set_model: the UI

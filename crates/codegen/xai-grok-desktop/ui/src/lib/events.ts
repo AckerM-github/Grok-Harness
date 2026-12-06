@@ -60,6 +60,8 @@ export interface AcpSessionEvent {
   models?: AcpModels;
   /** Same rule as `models`: the leader's mode catalogue. */
   modes?: AcpModes;
+  /** The leader's config options (model and reasoning effort selects). */
+  configOptions?: unknown;
   /** True while session/load attaches an existing session: the leader
    * replays the transcript as ordinary updates right after this event. */
   replay?: boolean;

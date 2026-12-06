@@ -3,13 +3,19 @@ import {
   ArrowUp,
   AtSign,
   FileIcon,
+  Gauge,
   ListChecks,
   Sparkles,
   X,
 } from "./Icons";
 import { getBridge } from "../lib/bridge";
 import type { FileHit, PromptImage } from "../lib/bridge";
-import type { CommandOption, ModeOption, ModelOption } from "../lib/session";
+import type {
+  CommandOption,
+  EffortOption,
+  ModeOption,
+  ModelOption,
+} from "../lib/session";
 
 /** Delay before asking the backend for matches; keystrokes are cheap, walks are not. */
 const FILE_SEARCH_DEBOUNCE_MS = 130;
@@ -246,6 +252,99 @@ function ModePicker({
   );
 }
 
+/**
+ * The reasoning-effort chip. The leader publishes the menu as the
+ * `reasoning_effort` config option and republishes the whole list through
+ * `config_option_update` after every change (and after a model switch, because
+ * the menu depends on the model). Models without effort support publish no
+ * select at all, so the chip simply stays out of the composer.
+ */
+function EffortPicker({
+  efforts,
+  currentEffort,
+  onSelect,
+}: {
+  efforts: EffortOption[];
+  currentEffort: string | null;
+  onSelect: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (
+        rootRef.current !== null &&
+        !rootRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  if (efforts.length === 0) {
+    return null;
+  }
+
+  const current = efforts.find((effort) => effort.value === currentEffort);
+  const label = current?.label ?? (currentEffort ?? "effort");
+
+  return (
+    <span className="model-picker" ref={rootRef}>
+      <button
+        type="button"
+        className={"chip chip-button" + (open ? " chip-open" : "")}
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title="Reasoning effort"
+      >
+        <Gauge size={10} />
+        {label}
+      </button>
+      {open ? (
+        <div className="model-menu" role="listbox" aria-label="Reasoning effort">
+          {efforts.map((effort) => {
+            const active = effort.value === currentEffort;
+            return (
+              <button
+                key={effort.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className={"model-row" + (active ? " model-row--active" : "")}
+                onClick={() => {
+                  setOpen(false);
+                  onSelect(effort.value);
+                }}
+              >
+                <span className="model-row-name">{effort.label}</span>
+                {effort.description !== undefined ? (
+                  <span className="model-row-note">{effort.description}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
 /** Directory part of a workspace-relative path ("src/main.rs" → "src"). */
 function dirOf(path: string): string {
   const slash = path.lastIndexOf("/");
@@ -260,6 +359,9 @@ export function Composer({
   modes = [],
   currentModeId = null,
   onSelectMode,
+  efforts = [],
+  currentEffort = null,
+  onSelectEffort,
   commands = [],
 }: {
   onSend: (text: string, images?: PromptImage[]) => Promise<void> | void;
@@ -269,6 +371,9 @@ export function Composer({
   modes?: ModeOption[];
   currentModeId?: string | null;
   onSelectMode?: (modeId: string) => void;
+  efforts?: EffortOption[];
+  currentEffort?: string | null;
+  onSelectEffort?: (value: string) => void;
   commands?: CommandOption[];
 }) {
   const [text, setText] = useState("");
@@ -644,6 +749,11 @@ export function Composer({
             models={models}
             currentModelId={currentModelId}
             onSelect={(modelId) => onSelectModel?.(modelId)}
+          />
+          <EffortPicker
+            efforts={efforts}
+            currentEffort={currentEffort}
+            onSelect={(value) => onSelectEffort?.(value)}
           />
           <button type="button" className="chip chip-button" onClick={insertAt}>
             <AtSign size={10} />

@@ -44,6 +44,8 @@ export interface SessionController {
   setModel: (modelId: string) => Promise<void>;
   /** Switch the ACP session mode; the leader echoes `current_mode_update`. */
   setMode: (modeId: string) => Promise<void>;
+  /** Switch the model's reasoning effort; the leader echoes `config_option_update`. */
+  setEffort: (value: string) => Promise<void>;
   answerPermission: (
     requestId: RequestId,
     decision: PermissionDecision,
@@ -322,6 +324,20 @@ export function useSession(): SessionController {
     [bridge, state.sessionId, state.currentModeId],
   );
 
+  const setEffort = useCallback(
+    async (value: string) => {
+      if (state.sessionId === null || value === state.currentEffort) {
+        return;
+      }
+      try {
+        await bridge.setConfigOption(state.sessionId, "reasoning_effort", value);
+      } catch (error) {
+        console.warn("[bridge] set_config_option failed", error);
+      }
+    },
+    [bridge, state.sessionId, state.currentEffort],
+  );
+
   const answerPermission = useCallback(
     async (requestId: RequestId, decision: PermissionDecision) => {
       const block = findPermission(state.items, requestId);
@@ -380,6 +396,7 @@ export function useSession(): SessionController {
     sendPrompt,
     setModel,
     setMode,
+    setEffort,
     answerPermission,
     cancel,
     runNoticeAction,

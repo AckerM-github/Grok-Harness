@@ -69,6 +69,8 @@ export interface Bridge {
   setModel(sessionId: string, modelId: string): Promise<void>;
   /** Switch the ACP session mode (`default` / `plan` / `ask`). */
   setMode(sessionId: string, modeId: string): Promise<void>;
+  /** Set one ACP config option (today: `reasoning_effort`). */
+  setConfigOption(sessionId: string, configId: string, value: string): Promise<void>;
   prompt(sessionId: string, text: string, images?: PromptImage[]): Promise<void>;
   answer(id: RequestId, result: unknown): Promise<void>;
   cancel(sessionId: string): Promise<void>;
@@ -277,6 +279,10 @@ function createTauriBridge(): Bridge {
 
     async setMode(sessionId, modeId) {
       await invokeCommand("set_mode", { sessionId, modeId });
+    },
+
+    async setConfigOption(sessionId, configId, value) {
+      await invokeCommand("set_config_option", { sessionId, configId, value });
     },
 
     async prompt(sessionId, text, images) {

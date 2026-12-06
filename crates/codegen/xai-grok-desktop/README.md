@@ -64,17 +64,20 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 - `src/frame.rs`：ACP stdio 分帧（半包、粘包、CRLF 跨块、多字节 UTF-8 被切断），6 个测试。
 - `src/acp/`：ACP 客户端（`rpc.rs` 的 `RpcClient` + `client.rs` 的 `AcpClient`），
   `initialize` / `new_session` / `load_session` / `prompt` / `cancel` / `set_model` /
-  `set_mode` / `answer` / `list_sessions` / `rename_session` / `delete_session`，
+  `set_mode` / `set_config_option` / `answer` / `list_sessions` / `rename_session` /
+  `delete_session`，
   事件抽象成 `AcpEvent::Update | Request | Resolved | Disconnected`。
 - `src/settings.rs`：只读配置快照（`config.toml` 的模型表、`auth.json` 有无、
   工作区记忆），api_key 只判空不回显。
 - `src/tauri_app.rs`：Tauri 外壳与命令（`new_session` `prompt` `answer` `cancel`
-  `set_model` `set_mode` `list_sessions` `rename_session` `delete_session`
-  `read_settings` `set_workspace` `pick_workspace` `open_config` `window_control`），
+  `set_model` `set_mode` `set_config_option` `list_sessions` `rename_session`
+  `delete_session` `read_settings` `set_workspace` `pick_workspace` `open_config`
+  `window_control`），
   事件 `acp:status` / `acp:session` /
   `acp:update` / `acp:request` / `acp:resolved`。
 - `ui/`：Vite + React 19 + Tailwind 4 前端，三栏界面、命令面板（Ctrl K）、
-  会话模式（Ctrl Shift P）、模型选择、权限卡、终端面板、会话搜索（`/`）/重命名/删除。
+  会话模式（Ctrl Shift P）、模型选择、reasoning effort 选择、权限卡、终端面板、
+  会话搜索（`/`）/重命名/删除。
 - `design/`：设计稿与工程笔记。
 
 ## 文档索引
@@ -89,6 +92,7 @@ cargo build -p xai-grok-pager-bin --features desktop --bin grok-desktop
 | `design/commands-and-modes.md` | slash 命令来源、session mode 与 PermissionMode 的区别、快捷键 |
 | `design/permissions.md` | `session/request_permission` 的 option 语义、三个按钮的映射、卡片三态 |
 | `design/sessions.md` | 会话 roster/attach、改名与删除的 wire 规则、reload 陷阱 |
+| `design/reasoning-effort.md` | `configOptions` 里的思考等级：wire 形态、自定义模型菜单、reload 缓存、Vite 旧模块坑 |
 
 ## 下一步
 

@@ -171,6 +171,17 @@ export interface ModeOption {
 }
 
 /**
+ * One row of the composer's reasoning-effort picker. The leader publishes this
+ * through the `reasoning_effort` config option; values are effort ids such as
+ * `high` or `medium` (see design/reasoning-effort.md).
+ */
+export interface EffortOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/**
  * The modes the pager falls back to when the leader does not publish a set:
  * xai-grok-pager/src/app/dispatch/modes.rs:907 `mode_choices` synthesizes
  * "Normal" and "Plan" rather than leaving Shift+Tab with no targets, and
@@ -242,6 +253,10 @@ export interface SessionState {
   modes: ModeOption[];
   /** The session's current ACP mode id (`default` / `plan` / `ask`). */
   currentModeId: string | null;
+  /** Reasoning-effort rows the leader published, for the effort chip. */
+  effortOptions: EffortOption[];
+  /** The session's current effort id (null when the model has no menu). */
+  currentEffort: string | null;
   /** Slash commands the leader advertises for this session. */
   commands: CommandOption[];
   /** Absolute working directory of the active session, from `acp:session`. */
@@ -276,6 +291,8 @@ export function createInitialState(title: string = DEFAULT_TITLE): SessionState 
     currentModelId: null,
     modes: BUILTIN_MODES,
     currentModeId: "default",
+    effortOptions: [],
+    currentEffort: null,
     commands: [],
     cwd: null,
     sessions: [],
@@ -878,6 +895,92 @@ export function parseModes(value: unknown): {
   };
 }
 
+/**
+ * Normalize the ACP `configOptions` array into effort rows.
+ *
+ * The leader publishes at most two selects (session_config.rs:111): `model`
+ * and `reasoning_effort`. The model list already travels through
+ * `session/new.models`, so only the effort select matters here. Options may be
+ * flat rows or grouped ones; both are flattened.
+ *
+ * Returns null when the payload carries no array at all, which means "not
+ * published" rather than "empty": callers then keep what they had.
+ */
+export function parseConfigOptions(value: unknown): {
+  efforts: EffortOption[];
+  currentEffort: string | null;
+} | null {
+  let rows: unknown[] | null = null;
+  if (Array.isArray(value)) {
+    rows = value;
+  } else if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    if (Array.isArray(record.options)) {
+      rows = record.options;
+    }
+  }
+  if (rows === null) {
+    return null;
+  }
+
+  const select = rows.find((row) => {
+    if (typeof row !== "object" || row === null) {
+      return false;
+    }
+    const item = row as Record<string, unknown>;
+    return item.id === "reasoning_effort" || item.category === "thought_level";
+  });
+  if (typeof select !== "object" || select === null) {
+    return { efforts: [], currentEffort: null };
+  }
+
+  const option = select as Record<string, unknown>;
+  const raw = Array.isArray(option.options) ? option.options : [];
+  const efforts: EffortOption[] = [];
+  const push = (row: unknown) => {
+    if (typeof row !== "object" || row === null) {
+      return;
+    }
+    const item = row as Record<string, unknown>;
+    const value = item.value ?? item.id;
+    if (typeof value !== "string" || value.length === 0) {
+      return;
+    }
+    const name = item.name ?? item.label;
+    const description = item.description;
+    efforts.push({
+      value,
+      label: typeof name === "string" && name.length > 0 ? name : value,
+      description: typeof description === "string" ? description : undefined,
+    });
+  };
+  for (const row of raw) {
+    if (typeof row === "object" && row !== null && Array.isArray((row as Record<string, unknown>).options)) {
+      // Grouped select: { name, options: [...] }.
+      for (const inner of (row as Record<string, unknown>).options as unknown[]) {
+        push(inner);
+      }
+    } else {
+      push(row);
+    }
+  }
+
+  const current = option.currentValue ?? option.current_value;
+  return {
+    efforts,
+    currentEffort:
+      typeof current === "string" && current.length > 0
+        ? current
+        : (efforts[0]?.value ?? null),
+  };
+}
+
+/** Read the config options carried by a `config_option_update`. */
+export function readConfigValue(update: SessionUpdate): unknown {
+  const record = update as Record<string, unknown>;
+  return record.configOptions ?? record.config_options;
+}
+
 /** Read the mode id out of a `current_mode_update` payload. */
 export function readModeId(update: SessionUpdate): string | null {
   const id = update.currentModeId ?? update.current_mode_id ?? update.modeId;
@@ -1097,8 +1200,21 @@ function applyUpdate(
       return { ...state, currentModeId: modeId, lastActivity: at };
     }
 
-    case "config_option_update":
-      return { ...state, lastActivity: at };
+    case "config_option_update": {
+      // The leader republishes the full option list after set_config_option,
+      // and also after a model switch, because the effort menu depends on the
+      // model. A payload without the array keeps the previous rows.
+      const parsedEffort = parseConfigOptions(readConfigValue(update));
+      if (parsedEffort === null) {
+        return { ...state, lastActivity: at };
+      }
+      return {
+        ...state,
+        effortOptions: parsedEffort.efforts,
+        currentEffort: parsedEffort.currentEffort,
+        lastActivity: at,
+      };
+    }
 
     default:
       return state;
@@ -1357,6 +1473,7 @@ export function sessionReducer(
         case "acp:session": {
           const parsed = parseModels(event.payload.models);
           const parsedModes = parseModes(event.payload.modes);
+          const parsedEffort = parseConfigOptions(event.payload.configOptions);
           const cwd = event.payload.cwd ?? state.cwd;
           if (event.payload.sessionId === state.sessionId) {
             // A replay after a page reload re-sends the cached payload; keep
@@ -1381,6 +1498,12 @@ export function sessionReducer(
                 parsedModes === null
                   ? state.currentModeId
                   : parsedModes.currentModeId,
+              ...(parsedEffort === null
+                ? {}
+                : {
+                    effortOptions: parsedEffort.efforts,
+                    currentEffort: parsedEffort.currentEffort,
+                  }),
               lastActivity: at,
             };
           }
@@ -1399,6 +1522,8 @@ export function sessionReducer(
                 ? parsedModes.modes
                 : BUILTIN_MODES,
             currentModeId: parsedModes?.currentModeId ?? "default",
+            effortOptions: parsedEffort?.efforts ?? [],
+            currentEffort: parsedEffort?.currentEffort ?? null,
             lastActivity: at,
           };
         }

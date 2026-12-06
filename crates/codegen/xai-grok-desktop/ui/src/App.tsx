@@ -23,6 +23,7 @@ export default function App() {
     sendPrompt,
     setModel,
     setMode,
+    setEffort,
     answerPermission,
     cancel,
     runNoticeAction,
@@ -135,6 +136,11 @@ export default function App() {
             currentModeId={state.currentModeId}
             onSelectMode={(modeId) => {
               void setMode(modeId);
+            }}
+            efforts={state.effortOptions}
+            currentEffort={state.currentEffort}
+            onSelectEffort={(value) => {
+              void setEffort(value);
             }}
             commands={state.commands}
           />

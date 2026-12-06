@@ -63,6 +63,10 @@ pub struct NewSession {
     /// The leader only reports `default`, `plan` and `ask`
     /// (see xai-grok-tools/src/types/session_mode.rs).
     pub modes: Option<Value>,
+    /// Raw ACP `configOptions` list. The leader publishes two `select`
+    /// options here: `model` and `reasoning_effort` (category
+    /// `thought_level`), each with its current value and choices.
+    pub config_options: Option<Value>,
 }
 
 /// One image pasted into the composer: base64 payload plus its MIME type.
@@ -214,6 +218,7 @@ impl AcpClient {
             session_id,
             models: result.get("models").cloned(),
             modes: result.get("modes").cloned(),
+            config_options: result.get("configOptions").cloned(),
         })
     }
 
@@ -233,6 +238,7 @@ impl AcpClient {
             session_id: session_id.to_string(),
             models: result.get("models").cloned(),
             modes: result.get("modes").cloned(),
+            config_options: result.get("configOptions").cloned(),
         })
     }
 
@@ -286,6 +292,26 @@ impl AcpClient {
         self.call("_x.ai/session/delete", params)
             .await
             .context("x.ai/session/delete failed")
+    }
+
+    /// Set one of the session's ACP config options (`session/set_config_option`).
+    ///
+    /// The leader accepts `model` and `reasoning_effort`; the request's
+    /// `value` field is flattened from the schema's `SessionConfigOptionValue`
+    /// enum, so a select option serialises as a bare `"<id>"` string — not as
+    /// `{"value": "<id>"}`.
+    pub async fn set_config_option(
+        &self,
+        session_id: &str,
+        config_id: &str,
+        value_id: &str,
+    ) -> Result<Value> {
+        let params = json!({
+            "sessionId": session_id,
+            "configId": config_id,
+            "value": value_id,
+        });
+        self.call("session/set_config_option", params).await
     }
 
     /// Switch the model of an existing session.

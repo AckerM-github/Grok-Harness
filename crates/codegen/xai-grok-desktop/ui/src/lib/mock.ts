@@ -8,6 +8,13 @@ import type { Bridge, FileHit, NewSessionResult } from "./bridge";
 import type { SessionRow } from "./session";
 const MODEL_NAME = "grok-4.6";
 
+/** Mirrors the leader's `reasoning_effort` config option, for the mock picker. */
+const MOCK_EFFORTS = [
+  { value: "high", name: "High" },
+  { value: "medium", name: "Medium" },
+  { value: "low", name: "Low" },
+];
+
 /** Fixture tree for the `@` picker; matches the mock diff/read files. */
 const MOCK_FILES: FileHit[] = [
   { path: "src/transport.rs", name: "transport.rs" },
@@ -224,6 +231,16 @@ export function createMockBridge(): Bridge {
             { modelId: "gpt-5.5", name: "gpt-5.5", description: "byok · openai" },
           ],
         },
+        configOptions: [
+          {
+            id: "reasoning_effort",
+            name: "Reasoning Effort",
+            category: "thought_level",
+            type: "select",
+            currentValue: "high",
+            options: MOCK_EFFORTS,
+          },
+        ],
       }),
     );
     at(210, () =>
@@ -533,6 +550,29 @@ export function createMockBridge(): Bridge {
       emit("acp:update", {
         sessionId,
         update: { sessionUpdate: "current_mode_update", currentModeId: modeId },
+      });
+      return Promise.resolve();
+    },
+
+    setConfigOption(_sessionId, configId, value) {
+      if (configId !== "reasoning_effort") {
+        return Promise.resolve();
+      }
+      emit("acp:update", {
+        sessionId,
+        update: {
+          sessionUpdate: "config_option_update",
+          configOptions: [
+            {
+              id: "reasoning_effort",
+              name: "Reasoning Effort",
+              category: "thought_level",
+              type: "select",
+              currentValue: value,
+              options: MOCK_EFFORTS,
+            },
+          ],
+        },
       });
       return Promise.resolve();
     },

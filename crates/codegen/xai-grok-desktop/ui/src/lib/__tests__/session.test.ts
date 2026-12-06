@@ -5,6 +5,7 @@ import {
   BUILTIN_MODES,
   createInitialState,
   findPermission,
+  parseConfigOptions,
   planProgress,
   sessionReducer,
 } from "../session";
@@ -52,6 +53,28 @@ const SESSION_CATALOGUE = {
       { id: "plan", name: "Plan" },
     ],
   },
+  configOptions: [
+    {
+      id: "model",
+      name: "Model",
+      category: "model",
+      type: "select",
+      currentValue: "grok-4.6",
+      options: [{ value: "grok-4.6", name: "grok-4.6" }],
+    },
+    {
+      id: "reasoning_effort",
+      name: "Reasoning Effort",
+      category: "thought_level",
+      type: "select",
+      currentValue: "high",
+      options: [
+        { value: "high", name: "High" },
+        { value: "medium", name: "Medium" },
+        { value: "low", name: "Low" },
+      ],
+    },
+  ],
 };
 
 function applyEvents(
@@ -270,6 +293,12 @@ describe("sessionReducer acp:session catalogue", () => {
     expect(state.modes.map((mode) => mode.modeId)).toEqual(["default", "plan"]);
     expect(state.modes[1].label).toBe("Plan");
     expect(state.currentModeId).toBe("plan");
+    expect(state.effortOptions.map((effort) => effort.value)).toEqual([
+      "high",
+      "medium",
+      "low",
+    ]);
+    expect(state.currentEffort).toBe("high");
   });
 
   it("keeps the previous catalogue on a same-session replay without payload fields", () => {
@@ -279,6 +308,7 @@ describe("sessionReducer acp:session catalogue", () => {
     });
     const models = state.models;
     const modes = state.modes;
+    const efforts = state.effortOptions;
 
     state = applyEvents(state, {
       type: "acp:session",
@@ -289,6 +319,8 @@ describe("sessionReducer acp:session catalogue", () => {
     expect(state.modes).toEqual(modes);
     expect(state.currentModelId).toBe("grok-4.6");
     expect(state.currentModeId).toBe("plan");
+    expect(state.effortOptions).toEqual(efforts);
+    expect(state.currentEffort).toBe("high");
     expect(state.cwd).toBe(CWD);
   });
 
@@ -302,6 +334,107 @@ describe("sessionReducer acp:session catalogue", () => {
     expect(state.currentModelId).toBeNull();
     expect(state.modes).toEqual(BUILTIN_MODES);
     expect(state.currentModeId).toBe("default");
+  });
+});
+
+describe("sessionReducer reasoning effort", () => {
+  it("reads the effort select out of a config_option_update", () => {
+    const state = applyEvents(createInitialState(), {
+      type: "acp:update",
+      payload: {
+        sessionId: SESSION_ID,
+        update: {
+          sessionUpdate: "config_option_update",
+          configOptions: [
+            {
+              id: "reasoning_effort",
+              name: "Reasoning Effort",
+              category: "thought_level",
+              type: "select",
+              currentValue: "medium",
+              options: [
+                { value: "medium", name: "Medium", description: "Balanced" },
+                { value: "low", name: "Low" },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    expect(state.effortOptions.map((effort) => effort.value)).toEqual([
+      "medium",
+      "low",
+    ]);
+    expect(state.effortOptions[0].description).toBe("Balanced");
+    expect(state.currentEffort).toBe("medium");
+  });
+
+  it("flattens a grouped select and ignores the model select", () => {
+    const parsed = parseConfigOptions([
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: "grok-4.6",
+        options: [{ value: "grok-4.6", name: "grok-4.6" }],
+      },
+      {
+        id: "reasoning_effort",
+        category: "thought_level",
+        type: "select",
+        currentValue: "high",
+        options: [
+          {
+            name: "Faster",
+            options: [
+              { value: "low", name: "Low" },
+              { value: "minimal" },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    expect(parsed?.efforts.map((effort) => effort.value)).toEqual([
+      "low",
+      "minimal",
+    ]);
+    expect(parsed?.efforts[1].label).toBe("minimal");
+    expect(parsed?.currentEffort).toBe("high");
+  });
+
+  it("reports an empty menu when the payload has no effort select", () => {
+    const parsed = parseConfigOptions([
+      { id: "model", category: "model", type: "select", options: [] },
+    ]);
+
+    expect(parsed).toEqual({ efforts: [], currentEffort: null });
+  });
+
+  it("returns null when the payload carries no array at all", () => {
+    expect(parseConfigOptions(undefined)).toBeNull();
+    expect(parseConfigOptions({ availableModels: [] })).toBeNull();
+  });
+
+  it("keeps the previous menu on a config_option_update without options", () => {
+    let state = applyEvents(createInitialState(), {
+      type: "acp:session",
+      payload: SESSION_CATALOGUE,
+    });
+    const efforts = state.effortOptions;
+
+    state = applyEvents(state, {
+      type: "acp:update",
+      payload: {
+        sessionId: SESSION_ID,
+        update: { sessionUpdate: "config_option_update" },
+      },
+    });
+
+    expect(state.effortOptions).toEqual(efforts);
+    expect(state.currentEffort).toBe("high");
   });
 });
 
